@@ -211,6 +211,28 @@ describe("AnnotationCanvas", () => {
     expect(staticClearCount()).toBe(2)
   })
 
+  it("scales to dpr=2 normally and caps the backing store to dpr=1 in low power mode", async () => {
+    const previousDpr = window.devicePixelRatio
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 2,
+    })
+    try {
+      const normal = await mountCanvas({ items: [], isLowPower: false })
+      expect(normal.mainCanvas().width).toBe(800)
+      expect(normal.mainCanvas().height).toBe(600)
+
+      const lowPower = await mountCanvas({ items: [], isLowPower: true })
+      expect(lowPower.mainCanvas().width).toBe(400)
+      expect(lowPower.mainCanvas().height).toBe(300)
+    } finally {
+      Object.defineProperty(window, "devicePixelRatio", {
+        configurable: true,
+        value: previousDpr,
+      })
+    }
+  })
+
   it("zeroes the offscreen canvas dimensions on unmount", async () => {
     const mounted = await mountCanvas({ items: [strokeItem()] })
     const offscreen = mounted.offscreenCanvas()

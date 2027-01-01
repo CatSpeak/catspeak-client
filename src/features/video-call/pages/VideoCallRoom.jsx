@@ -108,6 +108,7 @@ const VideoCallRoomContent = () => {
     setShowWatchTogether,
     rejoinExhausted = false,
     manualRejoin,
+    isLowPower = false,
   } = useVideoCallContext()
 
   const {
@@ -401,7 +402,10 @@ const VideoCallRoomContent = () => {
   }
 
   return (
-    <div className="flex h-full w-full flex-col relative overflow-hidden bg-primaryBg dark:bg-[#0F0F0F]">
+    <div
+      className="flex h-full w-full flex-col relative overflow-hidden bg-primaryBg dark:bg-[#0F0F0F]"
+      data-low-power={isLowPower ? "true" : undefined}
+    >
       {isReconnecting && !rejoinExhausted && (
         <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/50 backdrop-blur-md text-white">
           <div className="relative flex items-center justify-center h-16 w-16 mb-6">

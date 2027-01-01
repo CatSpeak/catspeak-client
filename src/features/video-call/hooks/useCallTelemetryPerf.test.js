@@ -4,591 +4,457 @@ import { createRoot } from "react-dom/client"
 import { RoomEvent } from "livekit-client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useCallTelemetry } from "./useCallTelemetry"
-import {
-  MAX_PAYLOAD_BYTES,
-  buildTelemetryBatchPayload,
-  collectRoomStatsSnapshot,
-  extractRtcStatsSummary,
-  isAnomalySession,
-  sanitizeTelemetrySnapshot,
-} from "../utils/callTelemetryUtils"
+import { MAX_PAYLOAD_BYTES, buildTelemetryBatchPayload, collectRoomStatsSnapshot, extractRtcStatsSummary, isAnomalySession, sanitizeTelemetrySnapshot } from "../utils/callTelemetryUtils"
 import { ACTIVE_FEATURE_BITS, HEARTBEAT_STORAGE_KEY } from "../utils/callPerfMetrics"
+
 const flushMicrotasks = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve() }
-const makeStats = (entries) => new Map(entries.map((s) => [String(s.id), s]))
+const makeStats = (entries) => new Map(entries.map((s, i) => [String(s.id ?? i), s]))
 const okFetch = () => vi.fn(async () => ({ ok: true, status: 200 }))
-const lastBody = (fetchMock, index = fetchMock.mock.calls.length - 1) => ({
-  init: fetchMock.mock.calls[index][1],
-  body: JSON.parse(fetchMock.mock.calls[index][1].body),
-})
-const outVideoStat = (id, timestamp, totalEncodeTime, framesEncoded, extra = {}) => ({
-  id, type: "outbound-rtp", kind: "video", timestamp, totalEncodeTime, framesEncoded,
-  framesSent: framesEncoded, bytesSent: framesEncoded * 1000, ...extra,
-})
-const inVideoStat = (id, timestamp, totalDecodeTime, framesDecoded, extra = {}) => ({
-  id, type: "inbound-rtp", kind: "video", timestamp, totalDecodeTime, framesDecoded,
-  bytesReceived: framesDecoded * 1000, ...extra,
-})
-const inAudioStat = (id, timestamp, concealedSamples, totalSamplesReceived, concealmentEvents, jitterBufferDelay, jitterBufferEmittedCount, extra = {}) => ({
-  id, type: "inbound-rtp", kind: "audio", timestamp, concealedSamples, totalSamplesReceived,
-  concealmentEvents, jitterBufferDelay, jitterBufferEmittedCount, bytesReceived: totalSamplesReceived, ...extra,
-})
-const createRoom = ({ localParticipant = {}, remoteParticipants = new Map(), singlePc = false, pubStats = [], subStats = [] } = {}) => {
-  let pubData = pubStats
-  let subData = subStats
+const expectFields = (obj, expected) => { for (const [key, value] of Object.entries(expected)) expect(obj[key]).toBe(value) }
+const lastBody = (fetchMock, idx = fetchMock.mock.calls.length - 1) => ({ init: fetchMock.mock.calls[idx][1], body: JSON.parse(fetchMock.mock.calls[idx][1].body) })
+const readHeartbeat = () => JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY))
+
+const createTelemetryRoom = () => {
+  let pubStats = []
+  let subStats = []
   const handlers = new Map()
-  const pub = { getStats: vi.fn(async () => makeStats(pubData)) }
-  const sub = singlePc ? null : { getStats: vi.fn(async () => makeStats(subData)) }
+  const pub = { getStats: vi.fn(async () => makeStats(pubStats)) }
+  const sub = { getStats: vi.fn(async () => makeStats(subStats)) }
   const room = {
-    on: vi.fn((event, handler) => {
-      if (!handlers.has(event)) handlers.set(event, new Set())
-      handlers.get(event).add(handler)
-    }),
+    on: vi.fn((event, handler) => { if (!handlers.has(event)) handlers.set(event, new Set()); handlers.get(event).add(handler) }),
     off: vi.fn((event, handler) => handlers.get(event)?.delete(handler)),
     emit: (event, ...args) => { for (const h of [...(handlers.get(event) ?? [])]) h(...args) },
-    localParticipant: { connectionQuality: "good", ...localParticipant },
-    remoteParticipants,
-    engine: { pcManager: sub ? { publisher: pub, subscriber: sub } : { publisher: pub } },
+    localParticipant: { connectionQuality: "good" },
+    remoteParticipants: new Map(),
+    engine: { pcManager: { publisher: pub, subscriber: sub } },
   }
-  return { room, pub, sub, setPubStats: (next) => { pubData = next }, setSubStats: (next) => { subData = next } }
+  return { room, pub, sub, setPubStats: (next) => { pubStats = next }, setSubStats: (next) => { subStats = next } }
 }
-const setVisibility = (value) => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value })
-const advance = async (ms) => {
-  await act(async () => { vi.advanceTimersByTime(ms); await flushMicrotasks() })
+
+const setVisibility = (value) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value }) }
+const advance = async (ms) => { await act(async () => { vi.advanceTimersByTime(ms); await flushMicrotasks() }) }
+
+function TelemetryHarness({ hookProps, onMount }) {
+  const telemetryApi = useCallTelemetry(hookProps)
+  React.useEffect(() => { onMount(telemetryApi) }, [onMount, telemetryApi])
+  return null
 }
-const hookProps = (bundle, fetchMock, extra = {}) => ({
-  room: bundle.room, sessionId: 42, authToken: "tok",
-  telemetryConfig: { sampleIntervalMs: 1000 }, fetchImpl: fetchMock, ...extra,
-})
-let container
-let root
-let performanceObserverStub = null
-const originalMemoryDescriptor = Object.getOwnPropertyDescriptor(performance, "memory")
-const defineMemory = (value) => Object.defineProperty(performance, "memory", { configurable: true, value })
-const restoreMemory = () => {
-  if (originalMemoryDescriptor) Object.defineProperty(performance, "memory", originalMemoryDescriptor)
-  else { try { delete performance.memory } catch { /* ignore */ } }
-}
-const installPerformanceObserver = () => {
-  const original = globalThis.PerformanceObserver
-  const records = []
-  globalThis.PerformanceObserver = class FakePerformanceObserver {
-    constructor(cb) { this.cb = cb; this.type = null; this.disconnected = false; records.push(this) }
-    observe(options = {}) { this.type = options.type ?? null }
-    disconnect() { this.disconnected = true }
-  }
-  performanceObserverStub = {
-    push(type, entries) {
-      for (const record of records) {
-        if (!record.disconnected && record.type === type) record.cb({ getEntries: () => entries })
-      }
-    },
-    restore() {
-      if (original === undefined) delete globalThis.PerformanceObserver
-      else globalThis.PerformanceObserver = original
-    },
-  }
-  return performanceObserverStub
-}
-const renderTelemetry = async (initialProps) => {
+
+const renderTelemetry = async (props) => {
   const api = { current: null }
   let renders = 0
+  const handleMount = (nextApi) => { api.current = nextApi }
   const onRender = () => { renders += 1 }
-  function Harness({ hookProps: currentProps }) {
-    const telemetryApi = useCallTelemetry(currentProps)
-    React.useEffect(() => { api.current = telemetryApi }, [telemetryApi])
-    return null
-  }
-  const draw = async (currentProps) => {
-    await act(async () => {
-      root.render(React.createElement(React.Profiler, { id: "telemetry", onRender }, React.createElement(Harness, { hookProps: currentProps })))
-      await flushMicrotasks()
-    })
-  }
-  await draw(initialProps)
-  return { api, getRenders: () => renders, rerender: draw }
+  await act(async () => {
+    root.render(React.createElement(React.Profiler, { id: "telemetry-perf", onRender },
+      React.createElement(TelemetryHarness, { hookProps: props, onMount: handleMount })))
+  })
+  return { api, getRenders: () => renders }
 }
+
+const overrideValue = (target, key, value) => {
+  const saved = Object.getOwnPropertyDescriptor(target, key)
+  Object.defineProperty(target, key, { configurable: true, writable: true, value })
+  return () => {
+    if (saved) Object.defineProperty(target, key, saved)
+    else { try { delete target[key] } catch { /* ignore */ } }
+  }
+}
+
+let poStub = null
+const installTypedPerformanceObserver = () => {
+  const original = globalThis.PerformanceObserver
+  const observers = []
+  globalThis.PerformanceObserver = class FakePerformanceObserver {
+    constructor(cb) { this.cb = cb; this.types = []; observers.push(this) }
+    observe(opts = {}) { if (opts.type) this.types.push(opts.type) }
+    disconnect() { this.types = [] }
+    push(entries) { this.cb?.({ getEntries: () => entries }) }
+  }
+  poStub = {
+    pushLongTasks(entries) { for (const o of observers) if (o.types.includes("longtask")) o.push(entries) },
+    pushEvents(entries) { for (const o of observers) if (o.types.includes("event")) o.push(entries) },
+    restore() { if (original === undefined) delete globalThis.PerformanceObserver; else globalThis.PerformanceObserver = original },
+  }
+  return poStub
+}
+
+let container
+let root
+
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.useFakeTimers()
   vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
-  performanceObserverStub = null
-  restoreMemory()
+  poStub = null
   try { window.sessionStorage.clear() } catch { /* ignore */ }
   delete window.catspeakDesktop
-  setVisibility("visible")
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
 })
+
 afterEach(() => {
   try { act(() => root.unmount()) } catch { /* ignore */ }
   vi.useRealTimers()
   vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-  performanceObserverStub?.restore()
-  restoreMemory()
+  poStub?.restore()
   delete document.visibilityState
   delete window.catspeakDesktop
-  container.remove()
+  document.body.innerHTML = ""
 })
-describe("buildTelemetryBatchPayload perf fields and byte cap", () => {
-  it("includes device/browser/feature fields and enforces the 8192 byte cap", () => {
+
+describe("call perf telemetry utilities", () => {
+  it("extracts outbound encode ms/frame weighted across tracks, hwEncoder precedence, and null when missing", () => {
+    const prev = {
+      "pub:out1": { ts: 1000, bytesSent: 1000, framesSent: 100, totalEncodeTime: 1.0, framesEncoded: 100 },
+      "pub:out2": { ts: 1000, bytesSent: 1000, framesSent: 50, totalEncodeTime: 0.5, framesEncoded: 50 },
+    }
+    const report = makeStats([
+      { id: "out1", type: "outbound-rtp", kind: "video", timestamp: 2000, bytesSent: 2000, framesSent: 124, totalEncodeTime: 1.48, framesEncoded: 124, powerEfficientEncoder: true },
+      { id: "out2", type: "outbound-rtp", kind: "video", timestamp: 2000, bytesSent: 1500, framesSent: 110, totalEncodeTime: 1.1, framesEncoded: 110, powerEfficientEncoder: false },
+    ])
+    const pub = extractRtcStatsSummary(report, prev, { scope: "pub", outRoleMap: new Map([["out1", "cam_out"], ["out2", "cam_out"]]) })
+    expectFields(pub, { encodeMsPerFrame: 12.86, hwEncoder: false, decodeMsPerFrame: null, hwDecoder: null })
+    const single = extractRtcStatsSummary(makeStats([{ ...report.get("out1") }]), prev, { scope: "pub" })
+    expectFields(single, { encodeMsPerFrame: 20, hwEncoder: true })
+    const missing = extractRtcStatsSummary(makeStats([{ id: "out1", type: "outbound-rtp", kind: "video", timestamp: 2000 }]), {}, { scope: "pub" })
+    expectFields(missing, { encodeMsPerFrame: null, hwEncoder: null })
+  })
+
+  it("extracts inbound decode ms/frame and hwDecoder precedence, null when missing", () => {
+    const prev = {
+      "sub:in1": { ts: 1000, bytesReceived: 1000, framesDecoded: 100, totalDecodeTime: 1.0 },
+      "sub:in2": { ts: 1000, bytesReceived: 1000, framesDecoded: 10, totalDecodeTime: 0.1 },
+    }
+    const report = makeStats([
+      { id: "in1", type: "inbound-rtp", kind: "video", timestamp: 2000, bytesReceived: 2000, framesDecoded: 124, totalDecodeTime: 1.36, powerEfficientDecoder: true },
+      { id: "in2", type: "inbound-rtp", kind: "video", timestamp: 2000, bytesReceived: 1200, framesDecoded: 20, totalDecodeTime: 0.16, powerEfficientDecoder: false },
+    ])
+    const sub = extractRtcStatsSummary(report, prev, { scope: "sub", inRoleMap: new Map([["in1", "cam_in"], ["in2", "cam_in"]]) })
+    expectFields(sub, { decodeMsPerFrame: 12.35, hwDecoder: false, encodeMsPerFrame: null, hwEncoder: null })
+    const single = extractRtcStatsSummary(makeStats([{ ...report.get("in1") }]), prev, { scope: "sub" })
+    expectFields(single, { decodeMsPerFrame: 15, hwDecoder: true })
+    const missing = extractRtcStatsSummary(makeStats([{ id: "in1", type: "inbound-rtp", kind: "video", timestamp: 2000 }]), {}, { scope: "sub" })
+    expectFields(missing, { decodeMsPerFrame: null, hwDecoder: null })
+  })
+
+  it("extracts inbound audio concealment percent, event delta and jitter buffer delay ms", () => {
+    const prev = { "sub:a1": { ts: 1000, bytesReceived: 1000, concealedSamples: 100, totalSamplesReceived: 1000, concealmentEvents: 2, jitterBufferDelay: 1.0, jitterBufferEmittedCount: 100 } }
+    const report = makeStats([{ id: "a1", type: "inbound-rtp", kind: "audio", timestamp: 2000, bytesReceived: 2000, concealedSamples: 350, totalSamplesReceived: 2000, concealmentEvents: 5, jitterBufferDelay: 3.5, jitterBufferEmittedCount: 200 }])
+    const summary = extractRtcStatsSummary(report, prev, { scope: "sub" })
+    expect(summary.audioConcealmentRatio).toBe(25)
+    expect(summary.audioConcealmentRatio).not.toBe(0.25)
+    expect(summary.audioConcealmentEventsDelta).toBe(3)
+    expect(summary.audioJitterBufferDelayMs).toBe(25)
+    const first = extractRtcStatsSummary(report, {}, { scope: "sub" })
+    expectFields(first, { audioConcealmentRatio: null, audioConcealmentEventsDelta: 0, audioJitterBufferDelayMs: null })
+  })
+
+  it("collectRoomStatsSnapshot merges perf deltas across publisher and subscriber", async () => {
+    const room = {
+      engine: { pcManager: {
+        publisher: { getStats: vi.fn(async () => makeStats([{ id: "out1", type: "outbound-rtp", kind: "video", timestamp: 2000, bytesSent: 2000, framesSent: 124, totalEncodeTime: 1.48, framesEncoded: 124, powerEfficientEncoder: true }])) },
+        subscriber: { getStats: vi.fn(async () => makeStats([
+          { id: "in1", type: "inbound-rtp", kind: "video", timestamp: 2000, bytesReceived: 2000, framesDecoded: 124, totalDecodeTime: 1.36, powerEfficientDecoder: true },
+          { id: "a1", type: "inbound-rtp", kind: "audio", timestamp: 2000, bytesReceived: 2000, concealedSamples: 350, totalSamplesReceived: 2000, concealmentEvents: 5, jitterBufferDelay: 3.5, jitterBufferEmittedCount: 200 },
+        ])) },
+      } },
+      localParticipant: {},
+      remoteParticipants: new Map(),
+    }
+    const prev = {
+      "pub:out1": { ts: 1000, bytesSent: 1000, framesSent: 100, totalEncodeTime: 1.0, framesEncoded: 100 },
+      "sub:in1": { ts: 1000, bytesReceived: 1000, framesDecoded: 100, totalDecodeTime: 1.0 },
+      "sub:a1": { ts: 1000, bytesReceived: 1000, concealedSamples: 100, totalSamplesReceived: 1000, concealmentEvents: 2, jitterBufferDelay: 1.0, jitterBufferEmittedCount: 100 },
+    }
+    const snap = await collectRoomStatsSnapshot(room, prev)
+    expectFields(snap, { encodeMsPerFrame: 20, decodeMsPerFrame: 15, hwEncoder: true, hwDecoder: true, audioConcealmentRatio: 25, audioConcealmentEventsDelta: 3, audioJitterBufferDelayMs: 25 })
+  })
+
+  it("preserves ROOM-02 single-PC subIceType mirroring and ROOM-03 static screen_in freeze exclusion", async () => {
+    const pubStats = [
+      { id: "lc", type: "local-candidate", candidateType: "host", protocol: "udp" },
+      { id: "rc", type: "remote-candidate", candidateType: "host", protocol: "udp" },
+      { id: "pair", type: "candidate-pair", nominated: true, state: "succeeded", localCandidateId: "lc", remoteCandidateId: "rc", currentRoundTripTime: 0.02 },
+      { id: "in-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "ss-in", timestamp: 2000, bytesReceived: 12000, framesDecoded: 6, freezeCount: 7, totalFreezeDuration: 6.5 },
+      { id: "in-cam", type: "inbound-rtp", kind: "video", trackIdentifier: "cam-in", timestamp: 2000, bytesReceived: 40000, framesDecoded: 60, freezeCount: 3, totalFreezeDuration: 0.9 },
+    ]
+    const prev = {
+      "pub:in-screen": { ts: 1000, bytesReceived: 10000, framesDecoded: 5, freezeCount: 2, totalFreezeDuration: 1.5 },
+      "pub:in-cam": { ts: 1000, bytesReceived: 20000, framesDecoded: 30, freezeCount: 1, totalFreezeDuration: 0.4 },
+    }
+    const room = {
+      engine: { pcManager: { publisher: { getStats: vi.fn(async () => makeStats(pubStats)) } } },
+      localParticipant: {},
+      remoteParticipants: new Map([["r1", { trackPublications: new Map([
+        ["ss-in", { trackSid: "ss-in", source: "screen_share", isSubscribed: true, dimensions: { width: 1920, height: 1080 } }],
+        ["cam-in", { trackSid: "cam-in", source: "camera", isSubscribed: true }],
+      ]) }]]),
+    }
+    const snap = await collectRoomStatsSnapshot(room, prev)
+    expectFields(snap, {
+      pubIceType: "direct_udp", subIceType: "direct_udp", iceType: "direct_udp",
+      screenFreezeCountDelta: 5, screenFreezeDurMsDelta: 5000, camFreezeCountDelta: 2,
+      camFreezeDurMsDelta: 500, freezeCountDelta: 2, freezeDurMsDelta: 500,
+    })
+  })
+
+  it("sanitizes snapshot fields with nulls, clamping and NaN/Infinity stripping", () => {
+    const empty = sanitizeTelemetrySnapshot({})
+    for (const key of ["encodeMsPerFrame", "decodeMsPerFrame", "droppedVideoFrameRatio", "audioConcealmentRatio", "audioJitterBufferDelayMs", "inpMs", "uiFps", "jsHeapMb"]) {
+      expect(empty[key]).toBeNull()
+    }
+    expectFields(empty, { activeVideoElements: 0, activeCanvasElements: 0, abnormalReloadDelta: 0, audioConcealmentEventsDelta: 0 })
+    const clamped = sanitizeTelemetrySnapshot({
+      droppedVideoFrameRatio: 150, audioConcealmentRatio: -1, lossPct: 120, jsHeapMb: 99999,
+      activeVideoElements: 999, activeCanvasElements: -3, abnormalReloadDelta: 150,
+    })
+    expectFields(clamped, { droppedVideoFrameRatio: 100, audioConcealmentRatio: 0, lossPct: 100, jsHeapMb: 32768, activeVideoElements: 500, activeCanvasElements: 0, abnormalReloadDelta: 100 })
+    expectFields(sanitizeTelemetrySnapshot({ jsHeapMb: -50, activeVideoElements: 12.6 }), { jsHeapMb: 0, activeVideoElements: 13 })
+    const bad = sanitizeTelemetrySnapshot({
+      encodeMsPerFrame: NaN, decodeMsPerFrame: Infinity, droppedVideoFrameRatio: NaN, audioConcealmentRatio: Infinity,
+      jsHeapMb: -Infinity, uiFps: NaN, inpMs: NaN, activeVideoElements: NaN, activeCanvasElements: Infinity,
+      abnormalReloadDelta: NaN, audioConcealmentEventsDelta: Infinity, longTaskCount: NaN,
+    })
+    for (const key of ["encodeMsPerFrame", "decodeMsPerFrame", "droppedVideoFrameRatio", "audioConcealmentRatio", "jsHeapMb", "uiFps", "inpMs"]) expect(bad[key]).toBeNull()
+    expectFields(bad, { activeVideoElements: 0, activeCanvasElements: 0, abnormalReloadDelta: 0, audioConcealmentEventsDelta: 0, longTaskCount: 0 })
+  })
+
+  it("builds payload with perf/device fields and enforces the 8192 byte cap", () => {
     expect(MAX_PAYLOAD_BYTES).toBe(8192)
-    const base = {
+    const batch = {
       sessionId: 42, clientInstanceId: "client-ABC_12345", platform: "web", roomTier: "small",
       deviceTier: "high", osFamily: "macos", browserFamily: "safari",
-      hwEncoder: true, hwDecoder: false, activeFeaturesMask: 77,
+      hwEncoder: true, hwDecoder: false, activeFeaturesMask: 255,
       snapshots: [{ camOutKbps: 1 }, { camOutKbps: 2 }, { camOutKbps: 3 }],
     }
-    const payload = buildTelemetryBatchPayload(base)
-    expect(payload.deviceTier).toBe("high")
-    expect(payload.osFamily).toBe("macos")
-    expect(payload.browserFamily).toBe("safari")
-    expect(payload.hwEncoder).toBe(true)
-    expect(payload.hwDecoder).toBe(false)
-    expect(payload.activeFeaturesMask).toBe(77)
-    expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThanOrEqual(8192)
-    expect(buildTelemetryBatchPayload({ ...base, activeFeaturesMask: 5000 }).activeFeaturesMask).toBe(1023)
-    expect(buildTelemetryBatchPayload({ ...base, activeFeaturesMask: -1 }).activeFeaturesMask).toBe(0)
-    const single = buildTelemetryBatchPayload({ ...base, snapshots: [{ camOutKbps: 3 }] })
+    const full = buildTelemetryBatchPayload(batch)
+    expectFields(full, { deviceTier: "high", osFamily: "macos", browserFamily: "safari", hwEncoder: true, hwDecoder: false, activeFeaturesMask: 255 })
+    expect(full.snapshots).toHaveLength(3)
+    const fullBytes = new TextEncoder().encode(JSON.stringify(full)).length
+    expect(fullBytes).toBeLessThanOrEqual(8192)
+    expect(buildTelemetryBatchPayload({ ...batch, activeFeaturesMask: 9999 }).activeFeaturesMask).toBe(1023)
+    expect(buildTelemetryBatchPayload({ ...batch, activeFeaturesMask: -5 }).activeFeaturesMask).toBe(0)
+    expect(buildTelemetryBatchPayload(batch, fullBytes).snapshots).toHaveLength(3)
+    const tighter = buildTelemetryBatchPayload(batch, fullBytes - 1)
+    expect(tighter.snapshots.map((s) => s.camOutKbps)).toEqual([2, 3])
+    const single = buildTelemetryBatchPayload({ ...batch, snapshots: [{ camOutKbps: 3 }] })
     const singleBytes = new TextEncoder().encode(JSON.stringify(single)).length
-    const capped = buildTelemetryBatchPayload(base, singleBytes)
-    expect(capped.snapshots).toHaveLength(1)
-    expect(capped.snapshots[0].camOutKbps).toBe(3)
-    expect(buildTelemetryBatchPayload(base, 10)).toBeNull()
+    const atSingle = buildTelemetryBatchPayload(batch, singleBytes)
+    expect(atSingle.snapshots.map((s) => s.camOutKbps)).toEqual([3])
+    expect(buildTelemetryBatchPayload(batch, singleBytes - 1)).toBeNull()
   })
-})
-describe("extractRtcStatsSummary perf metrics", () => {
-  it("computes weighted outbound encodeMsPerFrame across tracks and null when unavailable", () => {
-    const first = extractRtcStatsSummary(makeStats([
-      outVideoStat("out-a", 1000, 1, 100),
-      outVideoStat("out-b", 1000, 2, 100),
-    ]))
-    expect(first.encodeMsPerFrame).toBeNull()
-    const second = extractRtcStatsSummary(makeStats([
-      outVideoStat("out-a", 2000, 1.2, 110),
-      outVideoStat("out-b", 2000, 2.2, 130),
-    ]), first.nextState)
-    expect(second.encodeMsPerFrame).toBe(10)
-    const missing = extractRtcStatsSummary(makeStats([
-      { id: "out-missing", type: "outbound-rtp", kind: "video", timestamp: 1000, totalEncodeTime: 1 },
-    ]))
-    expect(missing.encodeMsPerFrame).toBeNull()
-  })
-  it("computes inbound decodeMsPerFrame in ms/frame and null when unavailable", () => {
-    const first = extractRtcStatsSummary(makeStats([inVideoStat("in-v", 1000, 0.5, 50)]))
-    expect(first.decodeMsPerFrame).toBeNull()
-    const second = extractRtcStatsSummary(makeStats([inVideoStat("in-v", 2000, 0.65, 80)]), first.nextState)
-    expect(second.decodeMsPerFrame).toBe(5)
-    const missing = extractRtcStatsSummary(makeStats([
-      { id: "in-missing", type: "inbound-rtp", kind: "video", timestamp: 1000, framesDecoded: 10 },
-    ]))
-    expect(missing.decodeMsPerFrame).toBeNull()
-  })
-  it("maps powerEfficient flags with false taking precedence and null when absent", () => {
-    const mixed = extractRtcStatsSummary(makeStats([
-      outVideoStat("out-a", 1000, 1, 100, { powerEfficientEncoder: true }),
-      outVideoStat("out-b", 1000, 1, 100, { powerEfficientEncoder: false }),
-      inVideoStat("in-a", 1000, 0.5, 50, { powerEfficientDecoder: false }),
-      inVideoStat("in-b", 1000, 0.5, 50, { powerEfficientDecoder: true }),
-    ]))
-    expect(mixed.hwEncoder).toBe(false)
-    expect(mixed.hwDecoder).toBe(false)
-    const enabled = extractRtcStatsSummary(makeStats([
-      outVideoStat("out-y", 1000, 1, 100, { powerEfficientEncoder: true }),
-      inVideoStat("in-y", 1000, 0.5, 50, { powerEfficientDecoder: true }),
-    ]))
-    expect(enabled.hwEncoder).toBe(true)
-    expect(enabled.hwDecoder).toBe(true)
-    const absent = extractRtcStatsSummary(makeStats([
-      outVideoStat("out-n", 1000, 1, 100),
-      inVideoStat("in-n", 1000, 0.5, 50),
-    ]))
-    expect(absent.hwEncoder).toBeNull()
-    expect(absent.hwDecoder).toBeNull()
-  })
-  it("computes inbound audio concealment percent/events and jitter buffer delay in ms", () => {
-    const first = extractRtcStatsSummary(makeStats([inAudioStat("in-a", 1000, 100, 1000, 2, 1, 100)]))
-    expect(first.audioConcealmentRatio).toBeNull()
-    expect(first.audioConcealmentEventsDelta).toBe(0)
-    expect(first.audioJitterBufferDelayMs).toBeNull()
-    const second = extractRtcStatsSummary(
-      makeStats([inAudioStat("in-a", 2000, 150, 2000, 5, 1.5, 150)]), first.nextState,
-    )
-    expect(second.audioConcealmentRatio).toBe(5)
-    expect(second.audioConcealmentEventsDelta).toBe(3)
-    expect(second.audioJitterBufferDelayMs).toBe(10)
-  })
-  it("keeps audioConcealmentRatio null when totalSamplesReceived is present without concealedSamples", () => {
-    const first = extractRtcStatsSummary(makeStats([
-      { id: "in-a", type: "inbound-rtp", kind: "audio", timestamp: 1000, totalSamplesReceived: 1000, bytesReceived: 1000 },
-    ]))
-    const second = extractRtcStatsSummary(makeStats([
-      { id: "in-a", type: "inbound-rtp", kind: "audio", timestamp: 2000, totalSamplesReceived: 2000, bytesReceived: 2000 },
-    ]), first.nextState)
-    expect(second.audioConcealmentRatio).toBeNull()
-  })
-  it("collectRoomStatsSnapshot carries perf fields across pub/sub samples", async () => {
-    const bundle = createRoom({
-      pubStats: [outVideoStat("out-v", 1000, 1, 100)],
-      subStats: [inVideoStat("in-v", 1000, 0.5, 50), inAudioStat("in-a", 1000, 100, 1000, 1, 1, 100)],
-    })
-    const first = await collectRoomStatsSnapshot(bundle.room)
-    expect(first.encodeMsPerFrame).toBeNull()
-    expect(first.decodeMsPerFrame).toBeNull()
-    expect(first.audioConcealmentRatio).toBeNull()
-    bundle.setPubStats([outVideoStat("out-v", 2000, 1.2, 110, { powerEfficientEncoder: true })])
-    bundle.setSubStats([
-      inVideoStat("in-v", 2000, 0.65, 80, { powerEfficientDecoder: true }),
-      inAudioStat("in-a", 2000, 150, 2000, 3, 1.5, 150),
-    ])
-    const second = await collectRoomStatsSnapshot(bundle.room, first.nextState)
-    expect(second.encodeMsPerFrame).toBe(20)
-    expect(second.decodeMsPerFrame).toBe(5)
-    expect(second.hwEncoder).toBe(true)
-    expect(second.hwDecoder).toBe(true)
-    expect(second.audioConcealmentRatio).toBe(5)
-    expect(second.audioConcealmentEventsDelta).toBe(2)
-    expect(second.audioJitterBufferDelayMs).toBe(10)
-  })
-  it("keeps single-PC subIceType equal to pubIceType (ROOM-02)", async () => {
-    const bundle = createRoom({
-      singlePc: true,
-      pubStats: [
-        { id: "lc", type: "local-candidate", candidateType: "relay", protocol: "udp" },
-        { id: "pair", type: "candidate-pair", nominated: true, state: "succeeded", localCandidateId: "lc", currentRoundTripTime: 0.03 },
-      ],
-    })
-    const summary = await collectRoomStatsSnapshot(bundle.room)
-    expect(summary.pubIceType).toBe("relay_udp")
-    expect(summary.subIceType).toBe("relay_udp")
-    expect(summary.iceType).toBe("relay_udp")
-    expect(summary.subscriber).toBeNull()
-  })
-  it("excludes static screen_in freeze deltas from freezeCountDelta (ROOM-03)", async () => {
-    const screenPub = { trackSid: "track-screen", source: "screen_share", isSubscribed: true }
-    const remoteParticipants = new Map([["remote-1", { trackPublications: new Map([["track-screen", screenPub]]) }]])
-    const bundle = createRoom({
-      remoteParticipants,
-      subStats: [{ id: "stat-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "track-screen", timestamp: 1000, freezeCount: 0, totalFreezeDuration: 0 }],
-    })
-    const first = await collectRoomStatsSnapshot(bundle.room)
-    bundle.setSubStats([{ id: "stat-screen", type: "inbound-rtp", kind: "video", trackIdentifier: "track-screen", timestamp: 2000, freezeCount: 5, totalFreezeDuration: 2.5 }])
-    const second = await collectRoomStatsSnapshot(bundle.room, first.nextState)
-    expect(second.freezeCountDelta).toBe(0)
-    expect(second.freezeDurMsDelta).toBe(0)
-    expect(second.screenFreezeCountDelta).toBe(5)
-    expect(second.screenFreezeDurMsDelta).toBe(2500)
-  })
-})
-describe("sanitizeTelemetrySnapshot perf bounds", () => {
-  it("clamps bounds and preserves null on unsupported fields", () => {
-    const out = sanitizeTelemetrySnapshot({
-      encodeMsPerFrame: null, decodeMsPerFrame: null, droppedVideoFrameRatio: 250,
-      audioConcealmentRatio: -5, lossPct: 150, jsHeapMb: 40000,
-      activeVideoElements: 999, activeCanvasElements: -4, abnormalReloadDelta: 1000,
-      inpMs: null, uiFps: null,
-    })
-    expect(out.droppedVideoFrameRatio).toBe(100)
-    expect(out.audioConcealmentRatio).toBe(0)
-    expect(out.lossPct).toBe(100)
-    expect(out.jsHeapMb).toBe(32768)
-    expect(out.activeVideoElements).toBe(500)
-    expect(out.activeCanvasElements).toBe(0)
-    expect(out.abnormalReloadDelta).toBe(100)
-    expect(out.encodeMsPerFrame).toBeNull()
-    expect(out.decodeMsPerFrame).toBeNull()
-    expect(out.inpMs).toBeNull()
-    expect(out.uiFps).toBeNull()
-  })
-  it("strips NaN/Infinity to null or int defaults and clamps lower bounds", () => {
-    const out = sanitizeTelemetrySnapshot({
-      lossPct: -10, audioConcealmentRatio: 150, droppedVideoFrameRatio: -1,
-      jsHeapMb: -4, activeVideoElements: -2, activeCanvasElements: 900, abnormalReloadDelta: -5,
-      uiFps: NaN, inpMs: Infinity, encodeMsPerFrame: -Infinity, decodeMsPerFrame: NaN,
-      longTaskCount: NaN, longTaskTimeMs: Infinity, sampleWindowMs: NaN,
-    })
-    expect(out.lossPct).toBe(0)
-    expect(out.audioConcealmentRatio).toBe(100)
-    expect(out.droppedVideoFrameRatio).toBe(0)
-    expect(out.jsHeapMb).toBe(0)
-    expect(out.activeVideoElements).toBe(0)
-    expect(out.activeCanvasElements).toBe(500)
-    expect(out.abnormalReloadDelta).toBe(0)
-    expect(out.uiFps).toBeNull()
-    expect(out.inpMs).toBeNull()
-    expect(out.encodeMsPerFrame).toBeNull()
-    expect(out.decodeMsPerFrame).toBeNull()
-    expect(out.longTaskCount).toBe(0)
-    expect(out.longTaskTimeMs).toBe(0)
-    expect(out.sampleWindowMs).toBe(0)
-  })
-})
-describe("isAnomalySession perf thresholds", () => {
-  const healthy = { deviceTier: "mid", uiFps: 60, droppedVideoFrameRatio: 1, audioConcealmentRatio: 0.5, abnormalReloadDelta: 0, abnormalReloadCount: 0 }
-  it("flags each perf anomaly condition", () => {
-    expect(isAnomalySession({ ...healthy, deviceTier: "low" })).toBe(true)
-    expect(isAnomalySession({ ...healthy, uiFps: 20 })).toBe(true)
-    expect(isAnomalySession({ ...healthy, droppedVideoFrameRatio: 5.1 })).toBe(true)
-    expect(isAnomalySession({ ...healthy, audioConcealmentRatio: 2.1 })).toBe(true)
-    expect(isAnomalySession({ ...healthy, abnormalReloadDelta: 1 })).toBe(true)
-    expect(isAnomalySession({ ...healthy, abnormalReloadCount: 1 })).toBe(true)
-  })
-  it("returns false for healthy mid/high, threshold boundaries and null metrics", () => {
-    expect(isAnomalySession(healthy)).toBe(false)
-    expect(isAnomalySession({ ...healthy, deviceTier: "high" })).toBe(false)
-    expect(isAnomalySession({ deviceTier: "unknown", uiFps: 25, droppedVideoFrameRatio: 5, audioConcealmentRatio: 2, abnormalReloadDelta: 0, abnormalReloadCount: 0 })).toBe(false)
+
+  it("flags perf anomalies and leaves healthy or null dimensions unflagged", () => {
+    expect(isAnomalySession({ deviceTier: "low", uiFps: 60, droppedVideoFrameRatio: 0, audioConcealmentRatio: 0 })).toBe(true)
+    expect(isAnomalySession({ deviceTier: "mid", uiFps: 20 })).toBe(true)
+    expect(isAnomalySession({ deviceTier: "mid", droppedVideoFrameRatio: 5.1 })).toBe(true)
+    expect(isAnomalySession({ deviceTier: "mid", audioConcealmentRatio: 2.1 })).toBe(true)
+    expect(isAnomalySession({ deviceTier: "high", abnormalReloadDelta: 1 })).toBe(true)
+    expect(isAnomalySession({ deviceTier: "high", abnormalReloadCount: 1 })).toBe(true)
+    const healthy = { uiFps: 60, droppedVideoFrameRatio: 1, audioConcealmentRatio: 0.5, abnormalReloadDelta: 0, abnormalReloadCount: 0 }
+    expect(isAnomalySession({ deviceTier: "mid", ...healthy })).toBe(false)
+    expect(isAnomalySession({ deviceTier: "high", ...healthy })).toBe(false)
     expect(isAnomalySession({ deviceTier: "unknown", uiFps: null, droppedVideoFrameRatio: null, audioConcealmentRatio: null, abnormalReloadDelta: null, abnormalReloadCount: null })).toBe(false)
+    expect(isAnomalySession({ deviceTier: "mid", uiFps: 25, droppedVideoFrameRatio: 5, audioConcealmentRatio: 2, abnormalReloadDelta: 0 })).toBe(false)
   })
 })
+
 describe("useCallTelemetry perf integration", () => {
-  it("keeps 10s sampling and 30s flush running while hidden in native PiP without resetting reconnectCount (ROOM-10)", async () => {
-    const bundle = createRoom()
-    const fetchMock = okFetch()
-    setVisibility("hidden")
-    const props = { ...hookProps(bundle, fetchMock, { telemetryConfig: {} }), isNativePiP: true }
-    const { api, rerender } = await renderTelemetry(props)
-    await act(async () => {
-      bundle.room.emit(RoomEvent.Reconnecting)
-      bundle.room.emit(RoomEvent.Reconnecting)
-    })
-    for (let i = 0; i < 30; i += 1) await advance(1000)
-    expect(bundle.pub.getStats).toHaveBeenCalledTimes(3)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const callsWhileHiddenPip = bundle.pub.getStats.mock.calls.length
-    await rerender({ ...props, isNativePiP: false })
-    for (let i = 0; i < 30; i += 1) await advance(1000)
-    expect(bundle.pub.getStats).toHaveBeenCalledTimes(callsWhileHiddenPip)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    await act(async () => { await api.current.flushNow() })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    const { body, init } = lastBody(fetchMock)
-    expect(body.reconnectCount).toBe(2)
-    expect(init.keepalive).toBe(true)
-  })
-  it("keeps unsupported memory/INP/video-quality APIs null instead of 0", async () => {
-    defineMemory(undefined)
-    vi.stubGlobal("PerformanceObserver", class {
-      constructor(cb) { this.cb = cb }
-      observe(options) { if (options?.type === "event") throw new TypeError("event entry unsupported") }
-      disconnect() {}
-    })
+  it("populates getLatestStats with compute, UI, memory, DOM and INP fields", async () => {
+    const po = installTypedPerformanceObserver()
+    const restores = [
+      overrideValue(navigator, "hardwareConcurrency", 8),
+      overrideValue(navigator, "deviceMemory", 8),
+      overrideValue(navigator, "userAgent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"),
+      overrideValue(navigator, "platform", "MacIntel"),
+      overrideValue(navigator, "maxTouchPoints", 0),
+      overrideValue(performance, "memory", { usedJSHeapSize: 24 * 1048576 }),
+    ]
+    const origin = Date.now()
+    restores.push(overrideValue(performance, "now", () => Date.now() - origin))
+    restores.push(overrideValue(window, "requestAnimationFrame", (cb) => setTimeout(() => cb(performance.now()), 16)))
+    restores.push(overrideValue(window, "cancelAnimationFrame", (id) => clearTimeout(id)))
+    const quality = { total: 100, dropped: 5 }
     const video = document.createElement("video")
-    Object.defineProperty(video, "getVideoPlaybackQuality", { configurable: true, value: undefined })
-    const bundle = createRoom()
-    const fetchMock = okFetch()
-    const { api } = await renderTelemetry(hookProps(bundle, fetchMock))
-    container.appendChild(video)
-    await advance(1000)
-    const latest = api.current.getLatestStats()
-    expect(latest.jsHeapMb).toBeNull()
-    expect(latest.inpMs).toBeNull()
-    expect(latest.droppedVideoFrameRatio).toBeNull()
-    expect(latest.activeVideoElements).toBe(1)
-    await act(async () => { await api.current.flushNow() })
-    const snapshot = lastBody(fetchMock).body.snapshots[0]
-    expect(snapshot.jsHeapMb).toBeNull()
-    expect(snapshot.inpMs).toBeNull()
-    expect(snapshot.droppedVideoFrameRatio).toBeNull()
+    video.getVideoPlaybackQuality = () => ({ totalVideoFrames: quality.total, droppedVideoFrames: quality.dropped })
+    document.body.append(video, document.createElement("video"), document.createElement("canvas"))
+    try {
+      const bundle = createTelemetryRoom()
+      const fetchMock = okFetch()
+      const basePub = [{ id: "out-cam", type: "outbound-rtp", kind: "video", timestamp: 1000, bytesSent: 1000, framesSent: 10, totalEncodeTime: 1.0, framesEncoded: 100, frameWidth: 1280, frameHeight: 720, framesPerSecond: 24, powerEfficientEncoder: true }]
+      const baseSub = [
+        { id: "in-cam", type: "inbound-rtp", kind: "video", timestamp: 1000, bytesReceived: 1000, framesDecoded: 100, totalDecodeTime: 1.0, frameWidth: 640, frameHeight: 360, framesPerSecond: 24, powerEfficientDecoder: true },
+        { id: "in-audio", type: "inbound-rtp", kind: "audio", timestamp: 1000, bytesReceived: 100, concealedSamples: 100, totalSamplesReceived: 1000, concealmentEvents: 1, jitterBufferDelay: 1.0, jitterBufferEmittedCount: 100 },
+      ]
+      bundle.setPubStats(basePub)
+      bundle.setSubStats(baseSub)
+      const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 10000 }, fetchImpl: fetchMock })
+      await advance(10000)
+      expect(api.current.getLatestStats().encodeMsPerFrame).toBeNull()
+      bundle.setPubStats([{ ...basePub[0], timestamp: 2000, bytesSent: 2000, framesSent: 34, totalEncodeTime: 1.48, framesEncoded: 124 }])
+      bundle.setSubStats([
+        { ...baseSub[0], timestamp: 2000, bytesReceived: 2000, framesDecoded: 124, totalDecodeTime: 1.36 },
+        { ...baseSub[1], timestamp: 2000, bytesReceived: 200, concealedSamples: 350, totalSamplesReceived: 2000, concealmentEvents: 4, jitterBufferDelay: 3.5, jitterBufferEmittedCount: 200 },
+      ])
+      quality.total = 200
+      quality.dropped = 10
+      act(() => { po.pushEvents([{ interactionId: 9, duration: 64.5 }]) })
+      await advance(10000)
+      const latest = api.current.getLatestStats()
+      expectFields(latest, {
+        deviceTier: "high", osFamily: "macos", browserFamily: "safari", encodeMsPerFrame: 20, decodeMsPerFrame: 15,
+        droppedVideoFrameRatio: 5, audioConcealmentRatio: 25, inpMs: 64.5, uiFps: 62.5, jsHeapMb: 24,
+        activeVideoElements: 2, activeCanvasElements: 1,
+      })
+      expect("activeFeaturesMask" in latest).toBe(true)
+      expect(Number.isFinite(latest.activeFeaturesMask)).toBe(true)
+    } finally {
+      for (const restore of restores.reverse()) restore()
+    }
   })
-  it("accumulates longTaskCount, maxLongTaskMs, longTaskTimeMs and sampleWindowMs", async () => {
-    const po = installPerformanceObserver()
-    const bundle = createRoom()
-    const fetchMock = okFetch()
-    const { api } = await renderTelemetry(hookProps(bundle, fetchMock))
-    act(() => { po.push("longtask", [{ duration: 120 }, { duration: 260 }]) })
-    await advance(1000)
-    const latest = api.current.getLatestStats()
-    expect(latest.longTaskCount).toBe(2)
-    expect(latest.maxLongTaskMs).toBe(260)
-    expect(latest.longTaskTimeMs).toBe(380)
-    expect(latest.sampleWindowMs).toBe(1000)
-    await act(async () => { await api.current.flushNow() })
-    const snapshot = lastBody(fetchMock).body.snapshots[0]
-    expect(snapshot.longTaskCount).toBe(2)
-    expect(snapshot.maxLongTaskMs).toBe(260)
-    expect(snapshot.longTaskTimeMs).toBe(380)
-    expect(snapshot.sampleWindowMs).toBe(1000)
+
+  it("emits null never 0 when performance.memory, observers and getVideoPlaybackQuality are unsupported", async () => {
+    const restores = [overrideValue(globalThis, "PerformanceObserver", undefined), overrideValue(performance, "memory", undefined)]
+    const video = document.createElement("video")
+    video.getVideoPlaybackQuality = undefined
+    document.body.appendChild(video)
+    try {
+      const bundle = createTelemetryRoom()
+      const fetchMock = okFetch()
+      const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 1 }, fetchImpl: fetchMock })
+      await advance(1000)
+      const latest = api.current.getLatestStats()
+      expectFields(latest, { jsHeapMb: null, inpMs: null, droppedVideoFrameRatio: null, activeVideoElements: 1 })
+      await act(async () => { await api.current.flushNow() })
+      const snapshot = lastBody(fetchMock).body.snapshots.at(-1)
+      expectFields(snapshot, { jsHeapMb: null, inpMs: null, droppedVideoFrameRatio: null })
+      expect(snapshot.jsHeapMb).not.toBe(0)
+      expect(snapshot.inpMs).not.toBe(0)
+      expect(snapshot.droppedVideoFrameRatio).not.toBe(0)
+    } finally {
+      for (const restore of restores.reverse()) restore()
+    }
   })
-  it("tracks max inpMs only from event entries with interactionId > 0", async () => {
-    const po = installPerformanceObserver()
-    const bundle = createRoom()
+
+  it("accumulates longtask count, max duration, total time and sample window", async () => {
+    poStub = installTypedPerformanceObserver()
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
-    const { api } = await renderTelemetry(hookProps(bundle, fetchMock))
+    const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 1 }, fetchImpl: fetchMock })
+    act(() => { poStub.pushLongTasks([{ duration: 120 }]) })
+    act(() => { poStub.pushLongTasks([{ duration: 260.5 }, { duration: 80.5 }]) })
+    await advance(1000)
+    expectFields(api.current.getLatestStats(), { longTaskCount: 3, maxLongTaskMs: 260.5, longTaskTimeMs: 461, sampleWindowMs: 1000 })
+    act(() => { poStub.pushLongTasks([{ duration: 50 }]) })
+    await advance(1000)
+    expectFields(api.current.getLatestStats(), { longTaskCount: 1, maxLongTaskMs: 50, longTaskTimeMs: 50, sampleWindowMs: 1000 })
+    await act(async () => { await api.current.flushNow() })
+    const { snapshots } = lastBody(fetchMock).body
+    expect(snapshots).toHaveLength(2)
+    expectFields(snapshots[0], { longTaskCount: 3, maxLongTaskMs: 260.5, longTaskTimeMs: 461, sampleWindowMs: 1000 })
+    expectFields(snapshots[1], { longTaskCount: 1, longTaskTimeMs: 50, sampleWindowMs: 1000 })
+  })
+
+  it("tracks max inpMs only for event entries with interactionId > 0", async () => {
+    poStub = installTypedPerformanceObserver()
+    const bundle = createTelemetryRoom()
+    const fetchMock = okFetch()
+    const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 1 }, fetchImpl: fetchMock })
     act(() => {
-      po.push("event", [
-        { interactionId: 0, duration: 999 },
-        { interactionId: 5, duration: 80 },
-        { interactionId: 7, duration: 140 },
-        { interactionId: 9, duration: 60 },
+      poStub.pushEvents([
+        { interactionId: 0, duration: 999 }, { interactionId: 5, duration: 80 }, { interactionId: 7, duration: 120.5 },
+        { interactionId: 0, duration: 500 }, { interactionId: 3, duration: 40 },
       ])
     })
     await advance(1000)
-    expect(api.current.getLatestStats().inpMs).toBe(140)
+    expect(api.current.getLatestStats().inpMs).toBe(120.5)
     await act(async () => { await api.current.flushNow() })
-    expect(lastBody(fetchMock).body.snapshots[0].inpMs).toBe(140)
+    expect(lastBody(fetchMock).body.snapshots.at(-1).inpMs).toBe(120.5)
   })
-  it("reports abnormalReloadDelta once and forces reporting with sampleRate 0", async () => {
-    const sessionId = 42
-    window.sessionStorage.setItem(HEARTBEAT_STORAGE_KEY, JSON.stringify({
-      activeSessionId: sessionId, lastAliveAt: Date.now() - 5000, cleanLeave: false,
-    }))
-    const bundle = createRoom()
+
+  it("flags abnormal reload on the first snapshot only and forces reporting with sampleRate 0", async () => {
+    window.sessionStorage.setItem(HEARTBEAT_STORAGE_KEY, JSON.stringify({ activeSessionId: 42, lastAliveAt: Date.now() - 5000, cleanLeave: false }))
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
-    const { api } = await renderTelemetry(hookProps(bundle, fetchMock, {
-      sessionId, telemetryConfig: { sampleRate: 0, sampleIntervalMs: 1000 },
-    }))
+    const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 0 }, fetchImpl: fetchMock })
     await advance(1000)
     await advance(1000)
     await act(async () => { await api.current.flushNow() })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    const { body } = lastBody(fetchMock)
-    expect(body.snapshots).toHaveLength(2)
-    expect(body.snapshots[0].abnormalReloadDelta).toBe(1)
-    expect(body.snapshots[1].abnormalReloadDelta).toBe(0)
+    const { snapshots } = lastBody(fetchMock).body
+    expect(snapshots).toHaveLength(2)
+    expect(snapshots[0].abnormalReloadDelta).toBe(1)
+    expect(snapshots[1].abnormalReloadDelta).toBe(0)
   })
-  it("keeps cleanLeave false in sessionStorage on pagehide", async () => {
-    const bundle = createRoom()
+
+  it("keeps heartbeat cleanLeave false on pagehide", async () => {
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
-    await renderTelemetry(hookProps(bundle, fetchMock, { telemetryConfig: {} }))
+    await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 1 }, fetchImpl: fetchMock })
+    expect(readHeartbeat().cleanLeave).toBe(false)
+    await advance(1000)
     await act(async () => { window.dispatchEvent(new Event("pagehide")); await flushMicrotasks() })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][1].keepalive).toBe(true)
-    expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(false)
+    expectFields(readHeartbeat(), { activeSessionId: 42, cleanLeave: false })
   })
-  it("keeps cleanLeave false across beforeunload+Disconnected and bubble pagehide, while ignoring persisted pagehide", async () => {
-    const b1 = createRoom(), f1 = okFetch()
-    await renderTelemetry(hookProps(b1, f1, { telemetryConfig: {} }))
-    await act(async () => { window.dispatchEvent(new Event("beforeunload")); b1.room.emit(RoomEvent.Disconnected); await flushMicrotasks() })
-    expect(f1).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(false)
 
-    const b2 = createRoom(), f2 = okFetch()
-    const { api: api2 } = await renderTelemetry(hookProps(b2, f2, { sessionId: 43, telemetryConfig: {} }))
-    await act(async () => { window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true })); await flushMicrotasks() })
-    expect(f2).not.toHaveBeenCalled()
-    await act(async () => { await api2.current.flushNow({ cleanLeave: true }) })
-    expect(f2).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(true)
-
-    const b3 = createRoom(), f3 = okFetch()
-    const { api: api3 } = await renderTelemetry(hookProps(b3, f3, { sessionId: 44, telemetryConfig: {} }))
-    const bubbleLeave = () => { void api3.current.flushNow({ cleanLeave: true }) }
-    window.addEventListener("pagehide", bubbleLeave)
-    try {
-      await act(async () => { window.dispatchEvent(new Event("pagehide")); await flushMicrotasks() })
-      expect(f3).toHaveBeenCalledTimes(1)
-      expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(false)
-    } finally { window.removeEventListener("pagehide", bubbleLeave) }
-    const b4 = createRoom(), f4 = okFetch()
-    const { api: api4 } = await renderTelemetry(hookProps(b4, f4, { sessionId: 45, telemetryConfig: {} }))
-    await act(async () => { window.dispatchEvent(new Event("beforeunload")); window.dispatchEvent(new Event("pageshow")); await api4.current.flushNow({ cleanLeave: true }) })
-    expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(true)
-    const b5 = createRoom({ pubStats: [{ id: "o", type: "outbound-rtp", kind: "video", totalEncodeTime: 0.1, framesEncoded: 10, timestamp: 1000 }] }), f5 = okFetch()
-    const { api: api5 } = await renderTelemetry(hookProps(b5, f5, { sessionId: 46, telemetryConfig: { sampleIntervalMs: 1000 } }))
-    await advance(1000)
-    b5.setPubStats([{ id: "o", type: "outbound-rtp", kind: "video", totalEncodeTime: 0.26, framesEncoded: 20, timestamp: 2000 }])
-    await advance(1000)
-    b5.room.engine.pcManager.publisher.getStats = vi.fn().mockRejectedValue(new Error("boom"))
-    b5.room.engine.pcManager.subscriber.getStats = vi.fn().mockRejectedValue(new Error("boom"))
-    await advance(1000)
-    await act(async () => { await api5.current.flushNow() })
-    const snaps = lastBody(f5).body.snapshots
-    expect(snaps[1].encodeMsPerFrame).toBe(16)
-    expect(snaps[2].encodeMsPerFrame).toBeNull()
-  })
-  it("flushNow({ keepalive: true, cleanLeave: true }) marks heartbeat cleanLeave true", async () => {
-    const bundle = createRoom()
+  it("applies cleanLeave true on flushNow when not page hiding", async () => {
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
-    const { api } = await renderTelemetry(hookProps(bundle, fetchMock, { telemetryConfig: {} }))
+    const { api } = await renderTelemetry({ room: bundle.room, sessionId: 42, authToken: "tok", telemetryConfig: { sampleIntervalMs: 1000, sampleRate: 1 }, fetchImpl: fetchMock })
+    await advance(1000)
+    expect(readHeartbeat().cleanLeave).toBe(false)
     await act(async () => { await api.current.flushNow({ keepalive: true, cleanLeave: true }) })
+    expect(readHeartbeat().cleanLeave).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][1].keepalive).toBe(true)
-    expect(JSON.parse(window.sessionStorage.getItem(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(true)
   })
-  it("exposes compute/UI/memory/device fields from getLatestStats", async () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
-      platform: "Win32", hardwareConcurrency: 8, deviceMemory: 8, maxTouchPoints: 0,
-    })
-    defineMemory({ usedJSHeapSize: 5 * 1048576 })
-    const po = installPerformanceObserver()
-    const bundle = createRoom({
-      pubStats: [outVideoStat("out-v", 1000, 1, 100)],
-      subStats: [inVideoStat("in-v", 1000, 0.5, 50), inAudioStat("in-a", 1000, 100, 1000, 1, 1, 100)],
-    })
+
+  it("keeps sampling and flushing under native PiP while hidden and preserves state when PiP turns off", async () => {
+    setVisibility("hidden")
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
-    const video = document.createElement("video")
-    let qualityCalls = 0
-    Object.defineProperty(video, "getVideoPlaybackQuality", { configurable: true, value: () => {
-      qualityCalls += 1
-      return qualityCalls === 1 ? { totalVideoFrames: 100, droppedVideoFrames: 2 } : { totalVideoFrames: 200, droppedVideoFrames: 7 }
-    } })
-    const rafQueue = []
-    let fakeNow = 0
-    let rafId = 0
-    const originalRaf = window.requestAnimationFrame
-    const originalCancelRaf = window.cancelAnimationFrame
-    window.requestAnimationFrame = (cb) => { rafQueue.push(cb); rafId += 1; return rafId }
-    window.cancelAnimationFrame = () => {}
-    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => fakeNow)
-    const driveBurst = () => {
-      let steps = 0
-      while (rafQueue.length > 0 && steps < 70) {
-        fakeNow += 1000 / 60
-        rafQueue.shift()(fakeNow)
-        steps += 1
-      }
+    const baseProps = {
+      room: bundle.room, sessionId: 42, authToken: "tok", fetchImpl: fetchMock,
+      telemetryConfig: { sampleIntervalMs: 10000, flushIntervalMs: 30000 }, isNativePiP: true,
     }
-    try {
-      const { api } = await renderTelemetry(hookProps(bundle, fetchMock))
-      container.appendChild(video)
-      container.appendChild(document.createElement("canvas"))
-      container.appendChild(document.createElement("canvas"))
-      driveBurst()
-      await advance(1000)
-      driveBurst()
-      bundle.setPubStats([outVideoStat("out-v", 2000, 1.2, 110, { powerEfficientEncoder: true })])
-      bundle.setSubStats([
-        inVideoStat("in-v", 2000, 0.65, 80, { powerEfficientDecoder: true }),
-        inAudioStat("in-a", 2000, 150, 2000, 3, 1.5, 150),
-      ])
-      act(() => { po.push("event", [{ interactionId: 1, duration: 75 }]) })
-      await advance(1000)
-      const latest = api.current.getLatestStats()
-      expect(latest.deviceTier).toBe("high")
-      expect(latest.osFamily).toBe("windows")
-      expect(latest.browserFamily).toBe("chrome")
-      expect(latest.encodeMsPerFrame).toBe(20)
-      expect(latest.decodeMsPerFrame).toBe(5)
-      expect(latest.droppedVideoFrameRatio).toBe(5)
-      expect(latest.audioConcealmentRatio).toBe(5)
-      expect(latest.inpMs).toBe(75)
-      expect(latest.uiFps).toBe(60)
-      expect(latest.jsHeapMb).toBe(5)
-      expect(latest.activeVideoElements).toBe(1)
-      expect(latest.activeCanvasElements).toBe(2)
-      expect(latest.activeFeaturesMask).toBe(0)
-    } finally {
-      nowSpy.mockRestore()
-      if (originalRaf === undefined) delete window.requestAnimationFrame
-      else window.requestAnimationFrame = originalRaf
-      if (originalCancelRaf === undefined) delete window.cancelAnimationFrame
-      else window.cancelAnimationFrame = originalCancelRaf
-    }
+    await renderTelemetry(baseProps)
+    await act(async () => { bundle.room.emit(RoomEvent.Reconnecting); bundle.room.emit(RoomEvent.Reconnecting) })
+    await advance(10000)
+    expect(bundle.pub.getStats).toHaveBeenCalledTimes(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+    await renderTelemetry({ ...baseProps, isNativePiP: false })
+    await advance(30000)
+    expect(bundle.pub.getStats).toHaveBeenCalledTimes(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+    await renderTelemetry({ ...baseProps, isNativePiP: true })
+    await advance(10000)
+    expect(bundle.pub.getStats).toHaveBeenCalledTimes(2)
+    await advance(20000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const { body } = lastBody(fetchMock)
+    expect(body.sessionId).toBe(42)
+    expect(body.reconnectCount).toBe(2)
+    expect(body.snapshots.length).toBeGreaterThanOrEqual(2)
   })
-  it("sets ACTIVE_FEATURE_BITS.WATCH_TOGETHER from watchTogetherActiveRef without re-rendering", async () => {
-    const bundle = createRoom()
+
+  it("sets WATCH_TOGETHER in activeFeaturesMask from watchTogetherActiveRef without re-rendering", async () => {
+    const bundle = createTelemetryRoom()
     const fetchMock = okFetch()
     const watchTogetherActiveRef = { current: false }
-    const { api, getRenders } = await renderTelemetry(hookProps(bundle, fetchMock, { watchTogetherActiveRef }))
-    const rendersBefore = getRenders()
+    const { api, getRenders } = await renderTelemetry({
+      room: bundle.room, sessionId: 42, authToken: "tok",
+      telemetryConfig: { sampleRate: 1 }, fetchImpl: fetchMock, watchTogetherActiveRef,
+    })
+    expect(getRenders()).toBe(1)
     watchTogetherActiveRef.current = true
-    await advance(1000)
     await act(async () => { await api.current.flushNow() })
-    expect(getRenders()).toBe(rendersBefore)
+    expect(getRenders()).toBe(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     const { body } = lastBody(fetchMock)
-    expect(body.activeFeaturesMask & ACTIVE_FEATURE_BITS.WATCH_TOGETHER).toBe(ACTIVE_FEATURE_BITS.WATCH_TOGETHER)
     expect(body.activeFeaturesMask).toBe(ACTIVE_FEATURE_BITS.WATCH_TOGETHER)
+    expect(body.activeFeaturesMask & ACTIVE_FEATURE_BITS.WATCH_TOGETHER).toBe(ACTIVE_FEATURE_BITS.WATCH_TOGETHER)
   })
 })

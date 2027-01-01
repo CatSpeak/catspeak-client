@@ -344,6 +344,7 @@ describe("W1-06: class room numeric id resolution", () => {
       subscriberAllowPause: false,
       layoutAutoDefault: true,
       adaptiveEffectsCaps: true,
+      lowPowerSuggestionEnabled: true,
     })
     expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
   })
@@ -448,6 +449,7 @@ describe("RC-01: queue-matched session reuse", () => {
       subscriberAllowPause: false,
       layoutAutoDefault: true,
       adaptiveEffectsCaps: true,
+      lowPowerSuggestionEnabled: true,
     })
     expect(enterAction.payload.telemetryConfig).toEqual(telemetryConfig)
   })

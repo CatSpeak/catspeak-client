@@ -122,6 +122,7 @@ const ScreenShareTile = ({
     screenShareSelection,
     screenShareVideoMode = false,
     setScreenShareVideoMode,
+    isLowPower = false,
   } = useGlobalVideoCall()
   const mediaControls = useMeetingMediaControls()
   const { isHost, coHost, roomStateData } = mediaControls
@@ -506,6 +507,7 @@ const ScreenShareTile = ({
           draftShape={annotation.draftShape}
           lasers={annotation.lasers}
           readOnly={effectiveReadOnly}
+          isLowPower={Boolean(isLowPower)}
           canAnnotate={annotation.canAnnotate}
           tool={annotationTool}
           color={annotationColor}

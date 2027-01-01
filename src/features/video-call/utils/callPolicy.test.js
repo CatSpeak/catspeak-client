@@ -135,12 +135,14 @@ test("normalizeCameraCodec and normalizeMediaFlags handle defaults, snake_case a
       subscriber_allow_pause: false,
       layout_auto_default: false,
       adaptive_effects_caps: false,
+      low_power_suggestion_enabled: false,
     }),
     {
       cameraCodec: CAMERA_CODEC_VP9,
       subscriberAllowPause: false,
       layoutAutoDefault: false,
       adaptiveEffectsCaps: false,
+      lowPowerSuggestionEnabled: false,
     },
   )
   assert.deepEqual(
@@ -155,6 +157,7 @@ test("normalizeCameraCodec and normalizeMediaFlags handle defaults, snake_case a
       subscriberAllowPause: true,
       layoutAutoDefault: true,
       adaptiveEffectsCaps: true,
+      lowPowerSuggestionEnabled: true,
     },
   )
 })

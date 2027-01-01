@@ -7,6 +7,7 @@ import {
   pickWorstIceType, sanitizeTelemetrySnapshot,
 } from "@/features/video-call/utils/callTelemetryUtils"
 import { checkAndStartCallHeartbeat, collectDomMediaMetrics, computeActiveFeaturesMask, computeDeviceTier, createBurstRafSampler, markCallHeartbeatCleanLeave, readDeviceHardwareInfo, readJsHeapMb, touchCallHeartbeat } from "@/features/video-call/utils/callPerfMetrics"
+import { computeLongTaskTimeRatio } from "@/features/video-call/utils/lowPowerSuggestion"
 
 const ICE_TYPES = ["direct_udp", "direct_tcp", "relay_udp", "relay_tcp_tls", "unknown"]
 const TRACK_KINDS = ["cam_out", "cam_in", "screen_out", "screen_in", "audio_out", "audio_in"]
@@ -29,6 +30,7 @@ const createEmptyLatestStats = () => ({
   inpMs: null, uiFps: null, longTaskTimeMs: 0, sampleWindowMs: 0, jsHeapMb: null,
   activeVideoElements: 0, activeCanvasElements: 0, abnormalReloadDelta: 0,
   deviceTier: "unknown", osFamily: null, browserFamily: null, activeFeaturesMask: 0,
+  longTaskTimeRatio: null, jsHeapPeakMb: null, abnormalReloadCount: 0,
 })
 const toSessionId = (value) => { const num = typeof value === "number" ? value : Number(value); return Number.isInteger(num) && num > 0 ? num : null }
 const firstFinite = (...values) => { for (const value of values) if (typeof value === "number" && Number.isFinite(value)) return value; return null }
@@ -56,7 +58,7 @@ export function useCallTelemetry({
   uplinkMetricsRef, effectsTimingRef, hasBeauty = false, hasVirtualBg = false,
   subscriberPausedCountRef, joinMetricsRef, enabled = true, fetchImpl = null,
   isNativePiP = false, isWatchTogether = false, watchTogetherActiveRef = null,
-  isScreenSharing = false, isAnnotating = false, isLowPower = false, isDataSaver = false,
+  isScreenSharing = false, isAnnotating = false, isLowPower = false, isDataSaver = false, onTelemetrySample = null,
 }) {
   const normalizedConfig = normalizeTelemetryConfig(telemetryConfig)
   const sid = toSessionId(sessionId)
@@ -66,7 +68,7 @@ export function useCallTelemetry({
     room, sessionId, authToken, telemetryConfig, participantCount, uplinkMetricsRef,
     effectsTimingRef, hasBeauty, hasVirtualBg, subscriberPausedCountRef, joinMetricsRef,
     enabled, fetchImpl, isNativePiP, isWatchTogether, watchTogetherActiveRef,
-    isScreenSharing, isAnnotating, isLowPower, isDataSaver,
+    isScreenSharing, isAnnotating, isLowPower, isDataSaver, onTelemetrySample,
   }
   const configRef = useRef(normalizedConfig)
   configRef.current = normalizedConfig
@@ -95,7 +97,7 @@ export function useCallTelemetry({
   const boundIcePcRef = useRef(null)
   const boundIceHandlerRef = useRef(null)
   const hardwareRef = useRef(null), playbackMapRef = useRef(null), inpMsRef = useRef(null), longTaskTimeMsRef = useRef(0)
-  const uiFpsRef = useRef(null), lastSampleAtRef = useRef(Date.now()), abnormalReloadDeltaRef = useRef(0), hasAnnotationCanvasRef = useRef(false)
+  const uiFpsRef = useRef(null), lastSampleAtRef = useRef(Date.now()), abnormalReloadDeltaRef = useRef(0), hasAnnotationCanvasRef = useRef(false), jsHeapPeakMbRef = useRef(null), abnormalReloadTotalRef = useRef(0)
   const pageHidingRef = useRef(false), syncSamplingRef = useRef(null)
 
   const evaluateAnomaly = useCallback((overrides = {}) => {
@@ -395,7 +397,7 @@ export function useCallTelemetry({
     const joinStartedAt = firstFinite(join?.joinStartedAt) ?? Date.now()
     sessionRef.current = { sessionId: sid, room, joinStartedAt }; joinStartedAtRef.current = joinStartedAt
     snapshotsRef.current = []; uplinkAccumRef.current = createEmptyUplinkAccum()
-    latestStatsRef.current = createEmptyLatestStats(); prevStatsStateRef.current = {}
+    latestStatsRef.current = createEmptyLatestStats(); prevStatsStateRef.current = {}; jsHeapPeakMbRef.current = null; abnormalReloadTotalRef.current = 0
     qualityRef.current = normalizeQuality(room?.localParticipant?.connectionQuality)
     reconnectCountRef.current = 0; iceRestartCountRef.current = 0; firstRemoteVideoMsRef.current = null
     longTaskCountRef.current = 0; maxLongTaskMsRef.current = null
@@ -404,9 +406,7 @@ export function useCallTelemetry({
     inpMsRef.current = null; longTaskTimeMsRef.current = 0; uiFpsRef.current = null
     playbackMapRef.current = new WeakMap(); hasAnnotationCanvasRef.current = false; pageHidingRef.current = false
     lastSampleAtRef.current = Date.now()
-    const { abnormalReload } = checkAndStartCallHeartbeat(sid)
-    abnormalReloadDeltaRef.current = abnormalReload ? 1 : 0
-    if (abnormalReload) forceReportRef.current = true
+    const { abnormalReload } = checkAndStartCallHeartbeat(sid); abnormalReloadDeltaRef.current = abnormalReload ? 1 : 0; if (abnormalReload) { abnormalReloadTotalRef.current += 1; forceReportRef.current = true }
     hardwareRef.current = readDeviceHardwareInfo()
     const hw = hardwareRef.current
     latestStatsRef.current = { ...latestStatsRef.current, deviceTier: computeDeviceTier({ ...hw, hwEncoder: null, hwDecoder: null }), osFamily: hw.osFamily, browserFamily: hw.browserFamily }
@@ -545,17 +545,17 @@ export function useCallTelemetry({
       const now = Date.now(), sampleWindowMs = Math.round(Math.min(600000, Math.max(0, now - (lastSampleAtRef.current ?? now)))); lastSampleAtRef.current = now
       const dom = collectDomMediaMetrics(typeof document !== "undefined" ? document : null, playbackMapRef.current)
       playbackMapRef.current = dom.nextPlaybackMap; hasAnnotationCanvasRef.current = Boolean(dom.hasAnnotationCanvas)
-      const jsHeapMb = readJsHeapMb(); touchCallHeartbeat(sid); pageHidingRef.current = false
-      const hw = hardwareRef.current ?? {}
-      const hwEncoder = statsSummary.hwEncoder ?? latest.hwEncoder ?? null, hwDecoder = statsSummary.hwDecoder ?? latest.hwDecoder ?? null
-      const deviceTier = computeDeviceTier({ ...hw, hwEncoder, hwDecoder }), uiFps = uiFpsRef.current
+      const jsHeapMb = readJsHeapMb(); touchCallHeartbeat(sid); pageHidingRef.current = false; if (typeof jsHeapMb === "number" && Number.isFinite(jsHeapMb)) jsHeapPeakMbRef.current = jsHeapPeakMbRef.current === null ? jsHeapMb : Math.max(jsHeapPeakMbRef.current, jsHeapMb)
+      const hw = hardwareRef.current ?? {}, hwEncoder = statsSummary.hwEncoder ?? latest.hwEncoder ?? null, hwDecoder = statsSummary.hwDecoder ?? latest.hwDecoder ?? null, deviceTier = computeDeviceTier({ ...hw, hwEncoder, hwDecoder }), uiFps = uiFpsRef.current, sampleQLimitCpuMs = uplinkAccumRef.current.qLimitCpuMs ?? 0, longTaskTimeRatio = computeLongTaskTimeRatio(longTaskTimeMsRef.current, sampleWindowMs)
       latestStatsRef.current = {
         ...latest, ...statsSummary, pubIceType, subIceType, iceType,
         cameraCodec: statsSummary.cameraCodec ?? latest.cameraCodec, screenCodec: statsSummary.screenCodec ?? latest.screenCodec,
         uplinkTier: uplinkAccumRef.current.uplinkTier ?? 0, longTaskCount, maxLongTaskMs, subscriberPausedCount,
         longTaskTimeMs: longTaskTimeMsRef.current, inpMs: inpMsRef.current, droppedVideoFrameRatio: dom.droppedVideoFrameRatio, jsHeapMb, activeVideoElements: dom.activeVideoElements,
         activeCanvasElements: dom.activeCanvasElements, sampleWindowMs, hwEncoder, hwDecoder, deviceTier, osFamily: hw.osFamily ?? null, browserFamily: hw.browserFamily ?? null, uiFps, abnormalReloadDelta: abnormalReloadDeltaRef.current,
+        qLimitCpuMs: sampleQLimitCpuMs, longTaskTimeRatio, jsHeapPeakMb: jsHeapPeakMbRef.current, abnormalReloadCount: abnormalReloadTotalRef.current, activeFeaturesMask: computeActiveFeaturesMask({ isAnnotating: Boolean(props.isAnnotating) || hasAnnotationCanvasRef.current, isWatchTogether: Boolean(props.isWatchTogether || props.watchTogetherActiveRef?.current), isFloatingCallWindow: Boolean(props.isNativePiP), hasVirtualBg: Boolean(props.hasVirtualBg), hasBeauty: Boolean(props.hasBeauty), isScreenSharing: Boolean(props.isScreenSharing), isLowPower: Boolean(props.isLowPower), isDataSaver: Boolean(props.isDataSaver) }),
       }
+      try { propsRef.current.onTelemetrySample?.(latestStatsRef.current) } catch { /* ignore telemetry callback errors */ }
       evaluateAnomaly({
         iceType, pubIceType, subIceType, deviceTier, uiFps, droppedVideoFrameRatio: dom.droppedVideoFrameRatio,
         audioConcealmentRatio: statsSummary.audioConcealmentRatio ?? latest.audioConcealmentRatio, abnormalReloadDelta: abnormalReloadDeltaRef.current,

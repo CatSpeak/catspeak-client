@@ -1,4 +1,4 @@
-import React, { useEffect } from "react"
+import React, { useEffect, useState } from "react"
 import {
   Sparkles,
   Sun,
@@ -12,6 +12,7 @@ import {
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import Slider from "@/shared/components/ui/Slider"
+import LowPowerEffectsConfirmDialog from "./LowPowerEffectsConfirmDialog"
 
 import { isBeautyFilterSupported } from "@/features/video-call/utils/roomTypeHelpers"
 import { usePlanFeatures } from "@/shared/hooks/usePlanFeatures"
@@ -38,20 +39,12 @@ const BeautyPicker = ({
   const { t } = useLanguage()
   const ctx = useGlobalVideoCall()
   const { hasFeature, isPro } = usePlanFeatures()
+  const [pendingBeautyAction, setPendingBeautyAction] = useState(null)
 
   const userHasProPlan = Boolean(
     isPro || hasFeature(PLAN_FEATURES.BEAUTY_FILTER),
   )
   const currentRoomType = propRoomType ?? ctx?.room?.roomType
-
-  // Guard against unsupported room types or non-pro users in restricted rooms
-  if (!isBeautyFilterSupported(currentRoomType, userHasProPlan)) {
-    return null
-  }
-
-  // Use prop-driven state when provided (e.g. pre-join modal),
-  // otherwise fall back to global call context (in-call panel).
-  const beautyOptions = propOptions ?? ctx.beautyOptions
 
   // ── Sync pre-join beauty selections into the in-call context ──────────
   // When BeautyPicker is used without props (in-call mode), read any
@@ -62,23 +55,49 @@ const BeautyPicker = ({
   // when it attaches to the camera track; this ensures the UI is in sync.
   const isInCall = !propOptions && !onChange
   useEffect(() => {
-    if (!isInCall) return
+    if (!isInCall || !isBeautyFilterSupported(currentRoomType, userHasProPlan))
+      return
     const stored = readStoredBeautyOptions()
     if (stored) {
-      ctx.setBeautyOptions(stored)
+      ctx?.setBeautyOptions?.(stored)
     }
     // Run once on mount. Dependencies intentionally excluded so we don't
     // overwrite subsequent in-call slider adjustments.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const handleChange = onChange
-    ? (key, value) => onChange(key, value)
-    : (key, value) => {
-        const next = { ...ctx.beautyOptions, [key]: value }
-        ctx.setBeautyOptions(next)
-        ctx.switchBeauty(next)
+  // Guard against unsupported room types or non-pro users in restricted rooms
+  if (!isBeautyFilterSupported(currentRoomType, userHasProPlan)) {
+    return null
+  }
+
+  // Use prop-driven state when provided (e.g. pre-join modal),
+  // otherwise fall back to global call context (in-call panel).
+  const beautyOptions = propOptions ?? ctx?.beautyOptions ?? {}
+
+  const handleChange = (key, value) => {
+    const applyChange = () => {
+      if (onChange) {
+        onChange(key, value)
+        return
       }
+      const next = { ...(ctx?.beautyOptions ?? {}), [key]: value }
+      ctx?.setBeautyOptions?.(next)
+      ctx?.switchBeauty?.(next)
+    }
+    if (ctx?.isLowPower === true && value > 0) {
+      setPendingBeautyAction(() => applyChange)
+      return
+    }
+    applyChange()
+  }
+
+  const handleConfirmDisableLowPower = () => {
+    const action = pendingBeautyAction
+    ctx?.setIsLowPower?.(false)
+    setPendingBeautyAction(null)
+    if (action) action()
+  }
 
   const items = [
     {
@@ -226,6 +245,11 @@ const BeautyPicker = ({
           </div>
         ))}
       </div>
+      <LowPowerEffectsConfirmDialog
+        open={Boolean(pendingBeautyAction)}
+        onConfirm={handleConfirmDisableLowPower}
+        onCancel={() => setPendingBeautyAction(null)}
+      />
     </div>
   )
 }

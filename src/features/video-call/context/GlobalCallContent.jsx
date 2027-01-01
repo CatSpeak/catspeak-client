@@ -49,12 +49,14 @@ import { useParticipantAudioEffect } from "@/features/video-call/hooks/usePartic
 import { useSavedParticipantVolumes } from "@/features/video-call/hooks/useSavedParticipantVolumes"
 import { useSubscriptionPolicy } from "@/features/video-call/hooks/useSubscriptionPolicy"
 import { useCallTelemetry } from "@/features/video-call/hooks/useCallTelemetry"
+import { createLowPowerOverloadTracker } from "@/features/video-call/utils/lowPowerSuggestion"
 import {
   getNavigate,
   getLocation,
 } from "@/features/video-call/hooks/useNavigateRef"
 import { useSpeakingStats } from "@/features/video-call/hooks/useSpeakingStats"
 import RoomClosingWarningModal from "@/features/video-call/components/RoomClosingWarningModal"
+import DevPerfHud from "@/features/video-call/components/DevPerfHud"
 import DesktopScreenPickerModal from "@/features/video-call/components/DesktopScreenPickerModal"
 import { useRoomLifecycle } from "@/features/video-call/hooks/useRoomLifecycle.jsx"
 import { roomsApi } from "@/store/api/roomsApi"
@@ -230,6 +232,9 @@ const GlobalCallContent = ({
   setJoinLeaveSound,
   autoPiP = true,
   setAutoPiP,
+  isLowPower = false,
+  setIsLowPower,
+  toggleLowPower,
   panelState,
   speakingAssistantEnabled,
   setSpeakingAssistantEnabled,
@@ -983,7 +988,34 @@ const GlobalCallContent = ({
     adaptiveEffectsCaps: mediaFlags.adaptiveEffectsCaps,
     onTimingUpdate: handleEffectsTimingUpdate,
   })
-  const videoCallState = useVideoCall(t, processorConstraints)
+  const videoCallState = useVideoCall(t, {
+    ...processorConstraints,
+    enabled: !isLowPower,
+  })
+
+  // Ticket 03: turning Low-Power Mode on mid-call disables active effects.
+  // Only react to a false -> true transition so joining with Low-Power already
+  // on does not wipe the user's saved background/beauty settings.
+  const { disableAllEffects } = videoCallState
+  const prevLowPowerRef = useRef(isLowPower)
+  useEffect(() => {
+    if (!prevLowPowerRef.current && isLowPower) {
+      disableAllEffects?.()
+    }
+    prevLowPowerRef.current = isLowPower
+  }, [isLowPower, disableAllEffects])
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined
+    if (isLowPower) {
+      document.documentElement.dataset.lowPower = "true"
+    } else {
+      delete document.documentElement.dataset.lowPower
+    }
+    return () => {
+      delete document.documentElement.dataset.lowPower
+    }
+  }, [isLowPower])
   // Ticket 02: student-share + member-recording gates come from the room-state
   // cache (single store). The state + co-host slice are read above so the
   // SignalR RoomSettingsChanged handler can read the previous policy.
@@ -1115,6 +1147,46 @@ const GlobalCallContent = ({
     setIsDataSaver(false)
   }, [activeSessionId])
 
+  // Ticket 03: Low-Power Mode suggestion (once per session, sustained overload).
+  const overloadTrackerRef = useRef(createLowPowerOverloadTracker())
+  const lowPowerSuggestedSessionRef = useRef(null)
+  const [lowPowerSuggestionVisible, setLowPowerSuggestionVisible] =
+    useState(false)
+  const isLowPowerRef = useRef(isLowPower)
+  isLowPowerRef.current = Boolean(isLowPower)
+  const activeSessionIdRef = useRef(activeSessionId)
+  activeSessionIdRef.current = activeSessionId
+  const lowPowerSuggestionEnabledRef = useRef(
+    mediaFlags.lowPowerSuggestionEnabled !== false,
+  )
+  lowPowerSuggestionEnabledRef.current =
+    mediaFlags.lowPowerSuggestionEnabled !== false
+
+  useEffect(() => {
+    overloadTrackerRef.current.reset()
+    lowPowerSuggestedSessionRef.current = null
+    setLowPowerSuggestionVisible(false)
+  }, [activeSessionId])
+
+  useEffect(() => {
+    if (isLowPower || mediaFlags.lowPowerSuggestionEnabled === false) {
+      setLowPowerSuggestionVisible(false)
+      overloadTrackerRef.current.reset()
+    }
+  }, [isLowPower, mediaFlags.lowPowerSuggestionEnabled])
+
+  const handleTelemetrySample = useCallback((sample) => {
+    if (isLowPowerRef.current || !lowPowerSuggestionEnabledRef.current) return
+    if (lowPowerSuggestedSessionRef.current === activeSessionIdRef.current) {
+      return
+    }
+    const { triggered } = overloadTrackerRef.current.record(sample)
+    if (triggered) {
+      lowPowerSuggestedSessionRef.current = activeSessionIdRef.current
+      setLowPowerSuggestionVisible(true)
+    }
+  }, [])
+
   // Ticket 02: cap remote video subscriptions for standard (foreign) profiles
   const subscriptionPolicyState = useSubscriptionPolicy({
     room: lkRoom,
@@ -1130,6 +1202,7 @@ const GlobalCallContent = ({
     presenterParticipantId: screenShareState.presenterId ?? null,
     raisedHandIds,
     isDataSaver,
+    isLowPower: Boolean(isLowPower),
     isInAppPiP: Boolean(isPiP),
     isNativePiP: Boolean(isPiP && !pipFallbackMode),
     enforceRoomSizeGuard: true,
@@ -1181,9 +1254,11 @@ const GlobalCallContent = ({
       metrics.joinMs = Math.max(0, Math.round(Date.now() - metrics.joinStartedAt))
     }
   }, [lkRoom, isConnected])
-  const hasBeauty = Object.values(beautyOptions).some(
-    (value) => typeof value === "number" && value > 0,
-  )
+  const hasBeauty =
+    !isLowPower &&
+    Object.values(beautyOptions).some(
+      (value) => typeof value === "number" && value > 0,
+    )
   const hasVirtualBg = Boolean(videoCallState?.hasVirtualBg)
   const watchTogetherActiveRef = useRef(false)
   const callTelemetry = useCallTelemetry({
@@ -1201,6 +1276,8 @@ const GlobalCallContent = ({
     isNativePiP: Boolean(isPiP && !pipFallbackMode),
     isScreenSharing: isLocalScreenSharing,
     isDataSaver,
+    isLowPower: Boolean(isLowPower),
+    onTelemetrySample: handleTelemetrySample,
     watchTogetherActiveRef,
   })
   const handleAutoRejoinTelemetry = useCallback(() => {
@@ -1279,6 +1356,7 @@ const GlobalCallContent = ({
         participantCount,
         isPresenter,
         mediaFlags,
+        isLowPower: Boolean(isLowPower),
       }),
     [
       callInfo?.egressProfile,
@@ -1289,6 +1367,7 @@ const GlobalCallContent = ({
       participantCount,
       isPresenter,
       mediaFlags,
+      isLowPower,
     ],
   )
 
@@ -1541,13 +1620,15 @@ const GlobalCallContent = ({
             width: { ideal: targetResolution.width },
             height: { ideal: targetResolution.height },
           })
+          // A successful switch re-enables switching back to the old preset.
+          attemptedPresetsByTrackRef.current.delete(trackKey)
           return
         } catch {
           /* fall through to restartTrack */
         }
       }
-      if (typeof localVideoTrack.restartTrack !== "function") return
       attempted.add(cameraPreset)
+      if (typeof localVideoTrack.restartTrack !== "function") return
       const settings =
         typeof mediaStreamTrack.getSettings === "function"
           ? mediaStreamTrack.getSettings()
@@ -1559,6 +1640,16 @@ const GlobalCallContent = ({
       }
       try {
         await localVideoTrack.restartTrack(restartOpts)
+        // Only a real track swap resets the per-track attempt guard; a capped
+        // device that keeps the same track stays protected from retry loops.
+        const nextMediaStreamTrack = localVideoTrack.mediaStreamTrack
+        if (
+          nextMediaStreamTrack &&
+          nextMediaStreamTrack !== mediaStreamTrack &&
+          nextMediaStreamTrack.id !== trackKey
+        ) {
+          attemptedPresetsByTrackRef.current.delete(trackKey)
+        }
       } catch {
         /* capped or non-16:9 webcam — attempted set prevents retries */
       }
@@ -2307,6 +2398,10 @@ const GlobalCallContent = ({
       pipTrigger,
       autoPiP,
       setAutoPiP,
+      isLowPower: Boolean(isLowPower),
+      setIsLowPower,
+      toggleLowPower,
+      getLatestTelemetryStats: callTelemetry.getLatestStats,
       dismissShareAutoPiP,
       enterPiP: actions.enterPiP,
       exitPiP: actions.exitPiP,
@@ -2539,6 +2634,10 @@ const GlobalCallContent = ({
       pipTrigger,
       autoPiP,
       setAutoPiP,
+      isLowPower,
+      setIsLowPower,
+      toggleLowPower,
+      callTelemetry.getLatestStats,
       dismissShareAutoPiP,
       showLeaveModal,
       isConnected,
@@ -2693,6 +2792,12 @@ const GlobalCallContent = ({
     uplinkGuard.cameraAutoPaused ||
       (uplinkGuard.uplinkNotice && !uplinkBannerDismissed),
   )
+  const showLowPowerSuggestionBanner = Boolean(
+    lowPowerSuggestionVisible &&
+      !isLowPower &&
+      mediaFlags.lowPowerSuggestionEnabled !== false &&
+      !showCpuBanner,
+  )
   const showDownlinkBanner = Boolean(
     subscriptionPolicyState.isDownlinkConstrained && !downlinkBannerDismissed,
   )
@@ -2700,7 +2805,7 @@ const GlobalCallContent = ({
     ? "ios"
     : showUplinkBanner
       ? "uplink"
-      : showCpuBanner
+      : showCpuBanner || showLowPowerSuggestionBanner
         ? "cpu"
         : showDownlinkBanner
           ? "downlink"
@@ -2710,49 +2815,112 @@ const GlobalCallContent = ({
     <VideoTilePinContext.Provider value={pinContextValue}>
       <GlobalVideoCallContext.Provider value={value}>
         <RoomAudioRenderer />
+        <DevPerfHud
+          getLatestTelemetryStats={callTelemetry.getLatestStats}
+          isLowPower={Boolean(isLowPower)}
+          isDataSaver={Boolean(isDataSaver)}
+          room={lkRoom}
+        />
         {isInCall && !isPiP && activeBanner && (
             <div
               aria-live="polite"
               data-testid="call-status-banners"
               className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 flex w-full max-w-xl flex-col items-center gap-2 px-3"
             >
-              {activeBanner === "cpu" && (
-                <div
-                  role="status"
-                  data-testid="banner-cpu-effects"
-                  className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Cpu
-                      size={16}
-                      className="shrink-0 text-amber-600 dark:text-amber-400"
-                      aria-hidden="true"
-                    />
-                    <span className="font-medium leading-snug">
-                      {banners.cpuNotice ||
-                        "High CPU load from background/beauty effects. Frame rate and resolution were lowered."}
-                    </span>
+              {activeBanner === "cpu" &&
+                (showCpuBanner ? (
+                  <div
+                    role="status"
+                    data-testid="banner-cpu-effects"
+                    className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Cpu
+                        size={16}
+                        className="shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium leading-snug">
+                        {banners.cpuNotice ||
+                          "High CPU load from background/beauty effects. Frame rate and resolution were lowered."}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => videoCallState.disableAllEffects?.()}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <Sparkles size={14} aria-hidden="true" />
+                        <span>
+                          {banners.disableEffects || "Disable effects"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => uplinkGuard.dismissCpuNotice?.()}
+                        aria-label={t.common?.close || t.close || "Close"}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-[#2F2F2F] cursor-pointer"
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => videoCallState.disableAllEffects?.()}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
-                    >
-                      <Sparkles size={14} aria-hidden="true" />
-                      <span>{banners.disableEffects || "Disable effects"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => uplinkGuard.dismissCpuNotice?.()}
-                      aria-label={t.common?.close || t.close || "Close"}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-[#2F2F2F] cursor-pointer"
-                    >
-                      <X size={16} aria-hidden="true" />
-                    </button>
+                ) : (
+                  <div
+                    role="status"
+                    data-testid="banner-low-power-suggestion"
+                    className="pointer-events-auto flex w-full flex-col gap-2 rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#1E1E1E] px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-100 shadow-lg sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Cpu
+                        size={16}
+                        className="shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-hidden="true"
+                      />
+                      <div className="flex min-w-0 flex-col">
+                        <span className="font-medium leading-snug">
+                          {banners.lowPowerSuggestTitle ||
+                            "Your device is under heavy load. Turn on Low-Power Mode to keep the call smooth."}
+                        </span>
+                        <span className="mt-0.5 text-[11px] font-normal leading-snug opacity-80">
+                          {banners.lowPowerSuggestBody ||
+                            "Low-Power Mode reduces video quality and pauses background/beauty effects."}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end gap-1.5 sm:justify-start">
+                      <button
+                        type="button"
+                        data-testid="low-power-suggest-accept"
+                        onClick={() => {
+                          setIsLowPower?.(true)
+                          setLowPowerSuggestionVisible(false)
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-600 hover:bg-amber-700 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {banners.lowPowerSuggestAction ||
+                            "Turn on Low-Power Mode"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="low-power-suggest-dismiss"
+                        onClick={() => setLowPowerSuggestionVisible(false)}
+                        aria-label={
+                          banners.lowPowerSuggestDismiss ||
+                          t.common?.close ||
+                          t.close ||
+                          "Not now"
+                        }
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-[#2F2F2F] cursor-pointer"
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                ))}
 
               {activeBanner === "ios" && (
                 <div

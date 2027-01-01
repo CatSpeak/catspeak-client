@@ -84,6 +84,7 @@ export const useCombinedProcessor = ({
   isScreenSharing = false,
   adaptiveEffectsCaps = true,
   onTimingUpdate = null,
+  enabled = true,
 } = {}) => {
   const { t } = useLanguage()
   const room = useRoomContext()
@@ -116,7 +117,8 @@ export const useCombinedProcessor = ({
   const hasBeautyEffect = Object.values(beautyOptions).some((val) =>
     typeof val === "number" ? val > 0 : Boolean(val),
   )
-  const needsProcessor = hasBeautyEffect || Boolean(activeBackgroundUrl)
+  const needsProcessor =
+    Boolean(enabled) && (hasBeautyEffect || Boolean(activeBackgroundUrl))
 
   const targetMaxDimensionRef = useRef(targetMaxDimension)
   const cpuConstrainedRef = useRef(cpuConstrained)
@@ -523,7 +525,7 @@ export const useCombinedProcessor = ({
     switchBeauty,
     processorStatus,
     hasVideoEffects: needsProcessor,
-    hasVirtualBg: Boolean(activeBackgroundUrl),
+    hasVirtualBg: Boolean(enabled) && Boolean(activeBackgroundUrl),
     disableAllEffects,
   }
 }

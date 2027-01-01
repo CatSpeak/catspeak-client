@@ -1062,4 +1062,127 @@ describe("useSubscriptionPolicy", () => {
     expect(stateRef.current.tabHiddenPaused).toBe(true)
     expect(camPub.setSubscribed).toHaveBeenCalledWith(false)
   })
+
+  it("isLowPower caps remote cameras to 1 at LOW without screen share and reports low-power pauseReason", async () => {
+    const room = createFakeRoom()
+    const pubA = createVideoPub("TR_a", Track.Source.Camera)
+    const pubB = createVideoPub("TR_b", Track.Source.Camera)
+    room.remoteParticipants.set("a", {
+      identity: "a",
+      trackPublications: new Map([["TR_a", pubA]]),
+    })
+    room.remoteParticipants.set("b", {
+      identity: "b",
+      trackPublications: new Map([["TR_b", pubB]]),
+    })
+    room.activeSpeakers = [{ identity: "b", isLocal: false }]
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        isLowPower: true,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubB.setVideoQuality).toHaveBeenCalledWith(VideoQuality.LOW)
+    expect(stateRef.current.pauseReason).toBe("low-power")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["a"])
+  })
+
+  it("isLowPower with active screen share pauses remote cameras while keeping screen share HIGH", async () => {
+    const room = createFakeRoom()
+    const presenterCam = createVideoPub("TR_cam", Track.Source.Camera)
+    const screenPub = createVideoPub("TR_ss", Track.Source.ScreenShare)
+    const viewerCam = createVideoPub("TR_viewer", Track.Source.Camera)
+    room.remoteParticipants.set("presenter", {
+      identity: "presenter",
+      trackPublications: new Map([
+        ["TR_cam", presenterCam],
+        ["TR_ss", screenPub],
+      ]),
+    })
+    room.remoteParticipants.set("viewer", {
+      identity: "viewer",
+      trackPublications: new Map([["TR_viewer", viewerCam]]),
+    })
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        isLowPower: true,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    expect(presenterCam.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(viewerCam.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(screenPub.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Subscribed)
+    expect(screenPub.setVideoQuality).toHaveBeenCalledWith(VideoQuality.HIGH)
+    expect(stateRef.current.pauseReason).toBe("low-power")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["presenter", "viewer"])
+  })
+
+  it("gives data-saver precedence over low-power when both are active", async () => {
+    const room = createFakeRoom()
+    const pubA = createVideoPub("TR_a", Track.Source.Camera)
+    const pubB = createVideoPub("TR_b", Track.Source.Camera)
+    room.remoteParticipants.set("a", {
+      identity: "a",
+      trackPublications: new Map([["TR_a", pubA]]),
+    })
+    room.remoteParticipants.set("b", {
+      identity: "b",
+      trackPublications: new Map([["TR_b", pubB]]),
+    })
+
+    const stateRef = { current: null }
+    function Harness() {
+      const state = useSubscriptionPolicy({
+        room,
+        egressProfile: "full",
+        highQuality: false,
+        pinnedParticipantId: null,
+        isLowPower: true,
+        isDataSaver: true,
+      })
+      useEffect(() => {
+        stateRef.current = state
+      })
+      return null
+    }
+
+    await act(async () => {
+      root.render(<Harness />)
+    })
+
+    expect(pubA.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(pubB.subscriptionStatus).toBe(TrackPublication.SubscriptionStatus.Unsubscribed)
+    expect(stateRef.current.pauseReason).toBe("data-saver")
+    expect(Array.from(stateRef.current.pausedCameraIds)).toEqual(["a", "b"])
+  })
 })

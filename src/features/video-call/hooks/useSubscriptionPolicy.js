@@ -86,6 +86,7 @@ export const useSubscriptionPolicy = ({
   presenterParticipantId = null,
   raisedHandIds = null,
   isDataSaver = false,
+  isLowPower = false,
   isInAppPiP = false,
   isNativePiP = false,
   autoSpeakerDwellMs = AUTO_SPEAKER_DWELL_MS,
@@ -152,6 +153,7 @@ export const useSubscriptionPolicy = ({
     presenterParticipantId,
     raisedHandIds,
     isDataSaver,
+    isLowPower,
     isInAppPiP,
     isNativePiP,
     autoSpeakerDwellMs,
@@ -172,6 +174,7 @@ export const useSubscriptionPolicy = ({
       presenterParticipantId,
       raisedHandIds,
       isDataSaver,
+      isLowPower,
       isInAppPiP,
       isNativePiP,
       autoSpeakerDwellMs,
@@ -195,6 +198,7 @@ export const useSubscriptionPolicy = ({
     isNativePiP,
     autoSpeakerDwellMs,
     enforceRoomSizeGuard,
+    isLowPower,
   ])
 
   useLayoutEffect(() => {
@@ -209,6 +213,7 @@ export const useSubscriptionPolicy = ({
     spotlightParticipantId,
     isStripCollapsed,
     isDataSaver,
+    isLowPower,
     isInAppPiP,
     tabHiddenPaused,
   ])
@@ -242,6 +247,7 @@ export const useSubscriptionPolicy = ({
       presenterParticipantId: activePresenterParticipantId,
       raisedHandIds: activeRaisedHandIds,
       isDataSaver: activeIsDataSaver,
+      isLowPower: activeIsLowPower,
       isInAppPiP: activeIsInAppPiP,
       autoSpeakerDwellMs: activeAutoSpeakerDwellMs,
       enforceRoomSizeGuard: activeEnforceRoomSizeGuard,
@@ -251,7 +257,7 @@ export const useSubscriptionPolicy = ({
       prevTabHiddenPausedRef.current === true &&
       activeTabHiddenPaused === false
     prevTabHiddenPausedRef.current = activeTabHiddenPaused
-    if (activeTabHiddenPaused || activeIsDataSaver) {
+    if (activeTabHiddenPaused || activeIsDataSaver || activeIsLowPower) {
       clearResumeWaves()
     }
 
@@ -331,6 +337,7 @@ export const useSubscriptionPolicy = ({
       activeEnforceRoomSizeGuard === true ||
       Boolean(activeIsStripCollapsed) ||
       Boolean(activeIsDataSaver) ||
+      Boolean(activeIsLowPower) ||
       Boolean(activeIsInAppPiP) ||
       activeSpotlightParticipantId != null ||
       activeHostParticipantId != null ||
@@ -357,6 +364,7 @@ export const useSubscriptionPolicy = ({
       activePresenterParticipantId ?? null,
       raisedList,
       Boolean(activeIsDataSaver),
+      Boolean(activeIsLowPower),
       Boolean(activeIsInAppPiP),
       Boolean(activeEnforceRoomSizeGuard),
       roomParticipantCount,
@@ -432,6 +440,7 @@ export const useSubscriptionPolicy = ({
     }
     if (raisedList !== null) planOptions.raisedHandIds = raisedList
     if (activeIsDataSaver) planOptions.isDataSaver = true
+    if (activeIsLowPower) planOptions.isLowPower = true
     if (activeIsInAppPiP) planOptions.isInAppPiP = true
     if (
       heldSpeakerIds.length > 0 &&
@@ -489,7 +498,7 @@ export const useSubscriptionPolicy = ({
       }
     }
 
-    if (isReturningFromHiddenPause && !activeIsDataSaver) {
+    if (isReturningFromHiddenPause && !activeIsDataSaver && !activeIsLowPower) {
       const priorityParticipantIds = new Set(
         [
           activePrimaryParticipantId,
@@ -540,7 +549,8 @@ export const useSubscriptionPolicy = ({
             if (
               params.room !== activeRoom ||
               params.tabHiddenPaused ||
-              params.isDataSaver
+              params.isDataSaver ||
+              params.isLowPower
             ) {
               return
             }
@@ -638,6 +648,8 @@ export const useSubscriptionPolicy = ({
       (hasActiveScreenShare || networkPausedAnyCamera)
     ) {
       nextPauseReason = "network"
+    } else if (activeIsLowPower && nextPausedCameraIds.length > 0) {
+      nextPauseReason = "low-power"
     } else if (activeIsStripCollapsed) {
       nextPauseReason = "strip-collapsed"
     } else if (nextPausedCameraIds.length > 0) {
@@ -742,6 +754,7 @@ export const useSubscriptionPolicy = ({
     presenterParticipantId,
     raisedHandIds,
     isDataSaver,
+    isLowPower,
     isInAppPiP,
     isNativePiP,
     autoSpeakerDwellMs,

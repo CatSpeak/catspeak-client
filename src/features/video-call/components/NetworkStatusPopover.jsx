@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Activity, AlertTriangle, ChevronDown, Cpu, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
+import { Activity, AlertTriangle, ChevronDown, Cpu, PauseCircle, RefreshCw, Sparkles, X, Zap } from "lucide-react"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useGlobalVideoCall as useVideoCallContext } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useCallUplinkStats } from "../context/videoCallHotContexts"
@@ -36,6 +36,9 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
     disableVideoEffects,
     isDataSaver = false,
     toggleDataSaver,
+    isLowPower = false,
+    toggleLowPower,
+    getLatestTelemetryStats,
   } = useVideoCallContext()
 
   const fallbackUplinkStats = useMemo(
@@ -170,7 +173,7 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
           aria-label={net.popoverTitle || "Connection & Media Status"}
           data-testid="network-status-popover"
           data-placement={placement}
-          className={`${popoverPositionClass} sm:w-80 ${showStats ? "max-w-[calc(100vw-24px)] max-h-[75vh] overflow-y-auto" : "max-w-[calc(100vw-1rem)]"} z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
+          className={`${popoverPositionClass} sm:w-80 ${showStats ? "max-w-[calc(100vw-24px)]" : "max-w-[calc(100vw-1rem)]"} max-h-[80vh] overflow-y-auto z-50 rounded-2xl border border-border dark:border-[#3F3F3F] bg-white dark:bg-[#1E1E1E] text-foreground dark:text-white shadow-xl p-4 flex flex-col gap-3`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -275,6 +278,47 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
             </button>
           </div>
 
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 dark:bg-[#272727] px-3 py-2">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100">
+                <Zap
+                  size={13}
+                  className="shrink-0 text-sky-600 dark:text-sky-400"
+                  aria-hidden="true"
+                />
+                {net.lowPowerToggle || "Low-Power Mode"}
+              </span>
+              <span className="text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                {net.lowPowerHint ||
+                  "Giảm hiệu ứng và tần suất cập nhật để tiết kiệm pin, không tắt camera của bạn."}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(isLowPower)}
+              aria-label={net.lowPowerToggle || "Low-Power Mode"}
+              data-testid="network-low-power-toggle"
+              onClick={() => toggleLowPower?.()}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full cursor-pointer touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-cath-red-600"
+            >
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  isLowPower
+                    ? "bg-sky-600"
+                    : "bg-neutral-300 dark:bg-[#4A4A4A]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    isLowPower ? "translate-x-[22px]" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
           {showVpnWarpHint && (
             <div
               data-testid="network-vpn-warp-hint"
@@ -357,6 +401,9 @@ const NetworkStatusPopover = ({ placement = "bottom", className = "" }) => {
                 downlinkStatus,
               }}
               labels={net}
+              getLatestTelemetryStats={getLatestTelemetryStats}
+              isLowPower={Boolean(isLowPower)}
+              isDataSaver={Boolean(isDataSaver)}
             />
           )}
         </div>

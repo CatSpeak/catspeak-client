@@ -65,6 +65,7 @@ const PREF_KEYS = {
   RECEIVE_SYSTEM_MSGS: "receiveSystemMsgs",
   JOIN_LEAVE_SOUND: "joinLeaveSound",
   AUTO_PIP: "autoPiP",
+  LOW_POWER_MODE: "lowPowerMode",
 }
 
 const EMPTY_CALL_SNAPSHOT = { room: null, value: null, sessionId: null }
@@ -170,6 +171,9 @@ const readPrefs = (accountId) => ({
   }),
   autoPiP: getUserPref(accountId, PREF_KEYS.AUTO_PIP, {
     defaultValue: true,
+  }),
+  lowPowerMode: getUserPref(accountId, PREF_KEYS.LOW_POWER_MODE, {
+    defaultValue: false,
   }),
 })
 
@@ -399,6 +403,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
     initialPrefs.joinLeaveSound,
   )
   const [autoPiP, setAutoPiP] = useState(initialPrefs.autoPiP)
+  const [isLowPower, setIsLowPower] = useState(initialPrefs.lowPowerMode)
 
   // Reload preferences when the signed-in account changes (shared browser).
   // Render-time adjustment, the React-recommended alternative to an effect.
@@ -409,6 +414,7 @@ export const GlobalVideoCallProvider = ({ children }) => {
     setReceiveSystemMsgs(next.receiveSystemMsgs)
     setJoinLeaveSound(next.joinLeaveSound)
     setAutoPiP(next.autoPiP)
+    setIsLowPower(next.lowPowerMode)
   }
 
   const [speakingAssistantEnabled, setSpeakingAssistantEnabled] = useState(() => {
@@ -434,6 +440,12 @@ export const GlobalVideoCallProvider = ({ children }) => {
   useEffect(() => {
     setUserPref(accountId, PREF_KEYS.AUTO_PIP, autoPiP)
   }, [accountId, autoPiP])
+
+  useEffect(() => {
+    setUserPref(accountId, PREF_KEYS.LOW_POWER_MODE, isLowPower)
+  }, [accountId, isLowPower])
+
+  const toggleLowPower = useCallback(() => setIsLowPower((prev) => !prev), [])
 
   // Cross-tab call state broadcast listener
   useEffect(() => {
@@ -465,13 +477,23 @@ export const GlobalVideoCallProvider = ({ children }) => {
       setJoinLeaveSound,
       autoPiP,
       setAutoPiP,
+      isLowPower,
+      setIsLowPower,
+      toggleLowPower,
       isDataSaver: false,
       setIsDataSaver: () => {},
       toggleDataSaver: () => {},
       rejoinExhausted: false,
       manualRejoin: () => {},
     }),
-    [receiveSystemMsgs, speakingAssistantEnabled, joinLeaveSound, autoPiP],
+    [
+      receiveSystemMsgs,
+      speakingAssistantEnabled,
+      joinLeaveSound,
+      autoPiP,
+      isLowPower,
+      toggleLowPower,
+    ],
   )
 
   // Stable bridge + stable callbacks: publishing (lkRoom, value) never calls
@@ -621,6 +643,9 @@ export const GlobalVideoCallProvider = ({ children }) => {
               setJoinLeaveSound={setJoinLeaveSound}
               autoPiP={autoPiP}
               setAutoPiP={setAutoPiP}
+              isLowPower={isLowPower}
+              setIsLowPower={setIsLowPower}
+              toggleLowPower={toggleLowPower}
               panelState={panelState}
               speakingAssistantEnabled={speakingAssistantEnabled}
               setSpeakingAssistantEnabled={setSpeakingAssistantEnabled}

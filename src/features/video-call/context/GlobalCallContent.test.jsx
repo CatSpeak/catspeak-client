@@ -9,6 +9,10 @@ const harness = vi.hoisted(() => ({
   localParticipant: null,
   syncedValue: null,
   participants: [],
+  disableAllEffects: null,
+  videoCallState: null,
+  videoCallOptions: null,
+  telemetryProps: null,
   callInfo: {
     roomId: "42",
     apiRoomId: 42,
@@ -53,20 +57,25 @@ vi.mock("@/features/video-call/hooks/useLiveKitRoomState", () => ({
 }))
 
 vi.mock("@/features/video-call/hooks/useVideoCall", () => ({
-  useVideoCall: () => ({
-    micOn: true,
-    cameraOn: true,
-    isTogglingMic: false,
-    isTogglingCam: false,
-    toggleAudio: vi.fn(),
-    toggleVideo: vi.fn(),
-    leaveMeeting: vi.fn(),
-    isJoined: true,
-    switchBeauty: vi.fn(),
-    processorStatus: "idle",
-    hasVideoEffects: false,
-    disableAllEffects: vi.fn(),
-  }),
+  useVideoCall: (_t, options) => {
+    harness.videoCallOptions = options
+    if (!harness.disableAllEffects) harness.disableAllEffects = vi.fn()
+    return {
+      micOn: true,
+      cameraOn: true,
+      isTogglingMic: false,
+      isTogglingCam: false,
+      toggleAudio: vi.fn(),
+      toggleVideo: vi.fn(),
+      leaveMeeting: vi.fn(),
+      isJoined: true,
+      switchBeauty: vi.fn(),
+      processorStatus: "idle",
+      hasVideoEffects: false,
+      ...(harness.videoCallState ?? {}),
+      disableAllEffects: harness.disableAllEffects,
+    }
+  },
 }))
 
 vi.mock("@/features/video-call/hooks/useScreenShare", () => ({
@@ -177,6 +186,20 @@ vi.mock("@/features/video-call/hooks/useSubscriptionPolicy", () => ({
   }),
 }))
 
+vi.mock("@/features/video-call/hooks/useCallTelemetry", () => {
+  const api = {
+    ingestUplinkSample: vi.fn(),
+    flushNow: vi.fn(),
+    getLatestStats: () => ({}),
+  }
+  return {
+    useCallTelemetry: (args) => {
+      harness.telemetryProps = args
+      return api
+    },
+  }
+})
+
 vi.mock("@/features/video-call/hooks/useNavigateRef", () => ({
   getNavigate: () => vi.fn(),
   getLocation: () => ({ pathname: "/vi/meet/42" }),
@@ -282,6 +305,11 @@ describe("GlobalCallContent module & ADR-0022", () => {
     localStorage.clear()
     harness.syncedValue = null
     harness.participants = []
+    harness.disableAllEffects = vi.fn()
+    harness.videoCallState = null
+    harness.videoCallOptions = null
+    harness.telemetryProps = null
+    delete document.documentElement.dataset.lowPower
     harness.callInfo = {
       roomId: "42",
       apiRoomId: 42,
@@ -342,6 +370,7 @@ describe("GlobalCallContent module & ADR-0022", () => {
 
   afterEach(() => {
     act(() => root.unmount())
+    vi.useRealTimers()
     container.remove()
     vi.clearAllMocks()
   })
@@ -447,7 +476,7 @@ describe("GlobalCallContent module & ADR-0022", () => {
     vi.useRealTimers()
   })
 
-  const renderContent = async () => {
+  const renderContent = async (extraProps = {}) => {
     await act(async () => {
       root.render(
         <GlobalCallContent
@@ -462,9 +491,24 @@ describe("GlobalCallContent module & ADR-0022", () => {
             harness.syncedValue = value
           }}
           onClear={vi.fn()}
+          {...extraProps}
         />,
       )
     })
+  }
+
+  const emitTelemetrySample = async (sample) => {
+    await act(async () => {
+      harness.telemetryProps.onTelemetrySample(sample)
+    })
+  }
+
+  const emitOverloadedSample = async () => {
+    await emitTelemetrySample({ qLimitCpuMs: 4000 })
+  }
+
+  const flushMicrotasks = async () => {
+    for (let i = 0; i < 10; i += 1) await Promise.resolve()
   }
 
   const getCameraVideoTrack = () =>
@@ -625,5 +669,149 @@ describe("GlobalCallContent module & ADR-0022", () => {
       await Promise.resolve()
     })
     expect(videoTrack.restartTrack).toHaveBeenCalledTimes(2)
+  })
+
+  it("disables effects and marks document low-power on false -> true without disabling the camera", async () => {
+    const setIsLowPower = vi.fn()
+    await renderContent({ isLowPower: false, setIsLowPower })
+    expect(harness.disableAllEffects).not.toHaveBeenCalled()
+    expect(document.documentElement.dataset.lowPower).toBeUndefined()
+
+    await renderContent({ isLowPower: true, setIsLowPower })
+
+    expect(harness.disableAllEffects).toHaveBeenCalledTimes(1)
+    expect(document.documentElement.dataset.lowPower).toBe("true")
+    expect(harness.localParticipant.setCameraEnabled).not.toHaveBeenCalledWith(false)
+  })
+
+  it("does not invoke disableAllEffects when mounted with isLowPower already true", async () => {
+    await renderContent({ isLowPower: true })
+
+    expect(document.documentElement.dataset.lowPower).toBe("true")
+    expect(harness.disableAllEffects).not.toHaveBeenCalled()
+  })
+
+  it("shows the low-power suggestion in the status card after 3 consecutive overloaded samples", async () => {
+    await renderContent()
+
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+
+    // A healthy sample resets the consecutive overload counter.
+    await emitTelemetrySample({ qLimitCpuMs: 0, uiFps: 60 })
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+
+    await emitOverloadedSample()
+    const card = document.querySelector('[data-testid="call-status-banners"]')
+    expect(card).not.toBeNull()
+    expect(
+      card.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelectorAll('[data-testid="call-status-banners"]'),
+    ).toHaveLength(1)
+  })
+
+  it("does not show the low-power suggestion when mediaFlags.lowPowerSuggestionEnabled is false", async () => {
+    harness.callInfo = {
+      ...harness.callInfo,
+      mediaFlags: { lowPowerSuggestionEnabled: false },
+    }
+    await renderContent()
+
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+    expect(
+      document.querySelector('[data-testid="call-status-banners"]'),
+    ).toBeNull()
+  })
+
+  it("does not show the low-power suggestion again after dismissal within the same session", async () => {
+    await renderContent()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).not.toBeNull()
+
+    await act(async () => {
+      document.querySelector('[data-testid="low-power-suggest-dismiss"]').click()
+    })
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+    expect(
+      document.querySelector('[data-testid="call-status-banners"]'),
+    ).toBeNull()
+  })
+
+  it("yields the banner slot to banner-cpu-effects while uplinkGuard.cpuNotice is active", async () => {
+    vi.useFakeTimers()
+    harness.videoCallState = { hasVideoEffects: true }
+    await renderContent()
+
+    harness.videoCallOptions.onTimingUpdate({
+      segP95Ms: 500,
+      beautyAvgMs: 10,
+      lastSegMs: 10,
+      sampleCount: 3,
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+      await flushMicrotasks()
+    })
+
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+
+    const card = document.querySelector('[data-testid="call-status-banners"]')
+    expect(card).not.toBeNull()
+    expect(
+      card.querySelector('[data-testid="banner-cpu-effects"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
+  })
+
+  it("accepting the low-power suggestion calls setIsLowPower(true) and hides the banner", async () => {
+    const setIsLowPower = vi.fn()
+    await renderContent({ setIsLowPower })
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    await emitOverloadedSample()
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).not.toBeNull()
+
+    await act(async () => {
+      document.querySelector('[data-testid="low-power-suggest-accept"]').click()
+    })
+
+    expect(setIsLowPower).toHaveBeenCalledWith(true)
+    expect(
+      document.querySelector('[data-testid="banner-low-power-suggestion"]'),
+    ).toBeNull()
   })
 })

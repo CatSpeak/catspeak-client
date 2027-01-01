@@ -595,3 +595,13 @@ input[type="number"] {
 .animate-circular-dash {
   animation: circular-dash 1.4s ease-in-out infinite;
 }
+
+/* Low-Power Mode (ADR-0026): disable non-essential UI animations */
+[data-low-power="true"] *,
+[data-low-power="true"] *::before,
+[data-low-power="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

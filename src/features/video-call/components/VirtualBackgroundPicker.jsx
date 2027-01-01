@@ -2,7 +2,9 @@ import React, { useState, useEffect } from "react"
 import { Upload, Ban } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import Skeleton from "@/shared/components/ui/indicators/Skeleton"
+import LowPowerEffectsConfirmDialog from "./LowPowerEffectsConfirmDialog"
 import {
   useGetCurrentBackgroundQuery,
   useLazyGetCurrentBackgroundQuery,
@@ -23,6 +25,8 @@ const TILE_UNSELECTED =
 
 const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
   const { t } = useLanguage()
+  const callCtx = useGlobalVideoCall()
+  const [pendingAction, setPendingAction] = useState(null)
 
   // Fetch sample backgrounds
   const { data: samplesResponse, isLoading: isSamplesLoading } =
@@ -65,7 +69,7 @@ const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
     setSelectedUrl(activeUrl)
   }, [activeUrl])
 
-  const handleSelect = async (url) => {
+  const executeSelect = async (url) => {
     if (isSettingActive || isUploading) return
 
     setSelectedUrl(url)
@@ -81,19 +85,16 @@ const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
     }
   }
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    // Max size 5MB
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(
-        t?.rooms?.virtualBackground?.fileTooLarge ||
-          "File is too large. Maximum size is 5MB.",
-      )
+  const handleSelect = async (url) => {
+    if (isSettingActive || isUploading) return
+    if (url != null && callCtx?.isLowPower === true) {
+      setPendingAction(() => () => executeSelect(url))
       return
     }
+    await executeSelect(url)
+  }
 
+  const executeFileUpload = async (file) => {
     const formData = new FormData()
     formData.append("file", file)
 
@@ -135,6 +136,36 @@ const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
       setIsUploading(false)
       setUploadInputKey((key) => key + 1)
     }
+  }
+
+  const handleFileUpload = async (e) => {
+    const input = e.target
+    const file = input.files?.[0]
+    if (input) input.value = ""
+    if (!file) return
+
+    // Max size 5MB
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(
+        t?.rooms?.virtualBackground?.fileTooLarge ||
+          "File is too large. Maximum size is 5MB.",
+      )
+      return
+    }
+
+    if (callCtx?.isLowPower === true) {
+      setPendingAction(() => () => executeFileUpload(file))
+      return
+    }
+
+    await executeFileUpload(file)
+  }
+
+  const handleConfirmDisableLowPower = async () => {
+    const action = pendingAction
+    callCtx?.setIsLowPower?.(false)
+    setPendingAction(null)
+    if (action) await action()
   }
 
   return (
@@ -256,6 +287,11 @@ const VirtualBackgroundPicker = ({ onApply, className = "" }) => {
             ))
         )}
       </div>
+      <LowPowerEffectsConfirmDialog
+        open={Boolean(pendingAction)}
+        onConfirm={handleConfirmDisableLowPower}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   )
 }

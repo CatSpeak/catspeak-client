@@ -77,6 +77,29 @@ const formatStream = (w, h, fps, kbps) => {
   return parts.length > 0 ? parts.join(" · ") : "—"
 }
 
+const isFiniteNumber = (value) =>
+  typeof value === "number" && Number.isFinite(value)
+
+const formatNumber = (value, digits = 0) => {
+  if (!isFiniteNumber(value)) return "—"
+  const factor = 10 ** digits
+  return String(Math.round(value * factor) / factor)
+}
+
+const formatPercent = (value) =>
+  isFiniteNumber(value) ? `${Math.round(value * 100) / 100}%` : "—"
+
+const formatHw = (value) => {
+  if (value === true) return "HW"
+  if (value === false) return "SW"
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase()
+    if (normalized === "hw" || normalized === "hardware" || normalized === "true") return "HW"
+    if (normalized === "sw" || normalized === "software" || normalized === "false") return "SW"
+  }
+  return "—"
+}
+
 /**
  * On-demand WebRTC diagnostics drawer. Mounted strictly while the network
  * popover is open and the drawer is expanded; zero getStats() polling otherwise.
@@ -86,13 +109,18 @@ const StatsForNerdsPanel = ({
   room,
   uplinkStats,
   labels = {},
+  getLatestTelemetryStats = null,
+  isLowPower = false,
+  isDataSaver = false,
 }) => {
   const [snapshot, setSnapshot] = useState(null)
+  const [perf, setPerf] = useState(null)
   const [pausedSubs, setPausedSubs] = useState(() => countPausedSubscribers(room))
   const [copied, setCopied] = useState(false)
   const prevStateRef = useRef({})
   const mountedRef = useRef(true)
   const copyTimerRef = useRef(null)
+  const perfGetterRef = useRef(getLatestTelemetryStats)
 
   useEffect(() => {
     mountedRef.current = true
@@ -106,11 +134,14 @@ const StatsForNerdsPanel = ({
   }, [])
 
   useEffect(() => {
+    perfGetterRef.current = getLatestTelemetryStats
+  }, [getLatestTelemetryStats])
+
+  useEffect(() => {
     prevStateRef.current = {}
     if (!room) {
       setSnapshot(null)
       setPausedSubs(0)
-      return undefined
     }
 
     let cancelled = false
@@ -119,11 +150,17 @@ const StatsForNerdsPanel = ({
       if (cancelled || inFlight) return
       inFlight = true
       try {
-        const nextSnap = await collectRoomStatsSnapshot(room, prevStateRef.current)
+        if (room) {
+          const nextSnap = await collectRoomStatsSnapshot(room, prevStateRef.current)
+          if (cancelled) return
+          prevStateRef.current = nextSnap.nextState ?? prevStateRef.current
+          setSnapshot(nextSnap)
+          setPausedSubs(countPausedSubscribers(room))
+        }
+        const getter = perfGetterRef.current
+        const nextPerf = typeof getter === "function" ? getter() : null
         if (cancelled) return
-        prevStateRef.current = nextSnap.nextState ?? prevStateRef.current
-        setSnapshot(nextSnap)
-        setPausedSubs(countPausedSubscribers(room))
+        setPerf(nextPerf ?? null)
       } catch {
         // Ignore transient getStats() failures while room is tearing down
       } finally {
@@ -160,6 +197,30 @@ const StatsForNerdsPanel = ({
       subIceType: snapshot?.subIceType ?? "unknown",
       cameraCodec: snapshot?.cameraCodec ?? null,
       screenCodec: snapshot?.screenCodec ?? null,
+      deviceTier: perf?.deviceTier ?? null,
+      osFamily: perf?.osFamily ?? null,
+      browserFamily: perf?.browserFamily ?? null,
+      hwEncoder: perf?.hwEncoder ?? null,
+      hwDecoder: perf?.hwDecoder ?? null,
+      encodeMsPerFrame: perf?.encodeMsPerFrame ?? null,
+      decodeMsPerFrame: perf?.decodeMsPerFrame ?? null,
+      droppedVideoFrameRatio: perf?.droppedVideoFrameRatio ?? null,
+      audioConcealmentRatio: perf?.audioConcealmentRatio ?? null,
+      uiFps: perf?.uiFps ?? null,
+      inpMs: perf?.inpMs ?? null,
+      longTaskTimeMs: perf?.longTaskTimeMs ?? null,
+      longTaskTimeRatio: perf?.longTaskTimeRatio ?? null,
+      longTaskCount: perf?.longTaskCount ?? null,
+      maxLongTaskMs: perf?.maxLongTaskMs ?? null,
+      qLimitCpuMs: perf?.qLimitCpuMs ?? null,
+      jsHeapMb: perf?.jsHeapMb ?? null,
+      jsHeapPeakMb: perf?.jsHeapPeakMb ?? null,
+      activeVideoElements: perf?.activeVideoElements ?? null,
+      activeCanvasElements: perf?.activeCanvasElements ?? null,
+      abnormalReloadCount: perf?.abnormalReloadCount ?? null,
+      activeFeaturesMask: perf?.activeFeaturesMask ?? null,
+      isLowPower: Boolean(isLowPower),
+      isDataSaver: Boolean(isDataSaver),
     }
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -176,21 +237,54 @@ const StatsForNerdsPanel = ({
     }
   }
 
-  const rows = snapshot
+  const hasSnapshotOrPerf = Boolean(snapshot || perf)
+  const baseRows = hasSnapshotOrPerf
     ? [
         ["platform", labels.statsPlatform || "Platform", platform],
-        ["ice", labels.statsIce || "ICE", `pub ${snapshot.pubIceType || "unknown"} / sub ${snapshot.subIceType || "unknown"}`],
-        ["codec", labels.statsCodec || "Codec", `${snapshot.cameraCodec || "—"} / ${snapshot.screenCodec || "—"}`],
-        ["sentCam", labels.statsSentCam || "Cam sent", formatStream(snapshot.camOutW, snapshot.camOutH, snapshot.camOutFps, snapshot.camOutKbps)],
-        ["recvCam", labels.statsRecvCam || "Cam recv", formatStream(snapshot.camInW, null, snapshot.camInFps, snapshot.camInKbps)],
-        ["sentScreen", labels.statsSentScreen || "Screen sent", formatStream(snapshot.screenOutW, snapshot.screenOutH, snapshot.screenOutFps, snapshot.screenOutKbps)],
-        ["recvScreen", labels.statsRecvScreen || "Screen recv", formatStream(snapshot.screenInW, snapshot.screenInH, snapshot.screenInFps, snapshot.screenInKbps)],
-        ["rttLoss", labels.statsRttLoss || "RTT / Loss", `${snapshot.rttMs != null ? `${Math.round(snapshot.rttMs)} ms` : "—"} / ${snapshot.lossPct != null ? `${snapshot.lossPct}%` : "—"}`],
-        ["qLimit", labels.statsQLimit || "qLimit", snapshot.qLimitReason || "none"],
+        ["ice", labels.statsIce || "ICE", `pub ${snapshot?.pubIceType || "unknown"} / sub ${snapshot?.subIceType || "unknown"}`],
+        ["codec", labels.statsCodec || "Codec", `${snapshot?.cameraCodec || "—"} / ${snapshot?.screenCodec || "—"}`],
+        ["sentCam", labels.statsSentCam || "Cam sent", formatStream(snapshot?.camOutW, snapshot?.camOutH, snapshot?.camOutFps, snapshot?.camOutKbps)],
+        ["recvCam", labels.statsRecvCam || "Cam recv", formatStream(snapshot?.camInW, null, snapshot?.camInFps, snapshot?.camInKbps)],
+        ["sentScreen", labels.statsSentScreen || "Screen sent", formatStream(snapshot?.screenOutW, snapshot?.screenOutH, snapshot?.screenOutFps, snapshot?.screenOutKbps)],
+        ["recvScreen", labels.statsRecvScreen || "Screen recv", formatStream(snapshot?.screenInW, snapshot?.screenInH, snapshot?.screenInFps, snapshot?.screenInKbps)],
+        ["rttLoss", labels.statsRttLoss || "RTT / Loss", `${snapshot?.rttMs != null ? `${Math.round(snapshot.rttMs)} ms` : "—"} / ${snapshot?.lossPct != null ? `${snapshot.lossPct}%` : "—"}`],
+        ["qLimit", labels.statsQLimit || "qLimit", snapshot?.qLimitReason || "none"],
         ["effects", labels.statsEffects || "Effects", `seg ${formatMs(segP95Ms)} / beauty ${formatMs(beautyAvgMs)}`],
         ["pausedSubs", labels.statsPausedSubs || "Paused subs", String(pausedSubs)],
       ]
     : []
+
+  const perfRows = perf
+    ? [
+        [
+          "deviceTier",
+          labels.statsDeviceTier || "Device / Tier",
+          `${perf.deviceTier || "unknown"} · ${perf.osFamily || "—"} / ${perf.browserFamily || "—"} · enc ${formatHw(perf.hwEncoder)} / dec ${formatHw(perf.hwDecoder)}`,
+        ],
+        [
+          "mediaCompute",
+          labels.statsMediaCompute || "Media compute",
+          `enc ${formatMs(perf.encodeMsPerFrame)} / dec ${formatMs(perf.decodeMsPerFrame)}`,
+        ],
+        [
+          "dropsGlitch",
+          labels.statsDropsGlitch || "Drops / Glitch",
+          `drop ${formatPercent(perf.droppedVideoFrameRatio)} / audio glitch ${formatPercent(perf.audioConcealmentRatio)}`,
+        ],
+        [
+          "uiSmooth",
+          labels.statsUiSmooth || "UI smoothness",
+          `FPS ${formatNumber(perf.uiFps, 1)} / INP ${formatMs(perf.inpMs)} / LT ${formatMs(perf.maxLongTaskMs)}`,
+        ],
+        [
+          "memoryDom",
+          labels.statsMemoryDom || "Memory / DOM",
+          `heap ${formatNumber(perf.jsHeapMb, 1)} MB (peak ${formatNumber(perf.jsHeapPeakMb, 1)}) / V:${formatNumber(perf.activeVideoElements)} C:${formatNumber(perf.activeCanvasElements)}`,
+        ],
+      ]
+    : []
+
+  const rows = [...baseRows, ...perfRows]
 
   return (
     <div
@@ -198,15 +292,15 @@ const StatsForNerdsPanel = ({
       data-testid="stats-for-nerds-panel"
       className="rounded-xl border border-neutral-200 dark:border-[#3F3F3F] bg-neutral-50 dark:bg-[#272727] p-3 flex flex-col gap-2.5 text-[11px]"
     >
-      {snapshot ? (
+      {hasSnapshotOrPerf ? (
         <dl className="grid grid-cols-1 gap-1.5">
           {rows.map(([key, label, value]) => (
             <div
               key={key}
               data-testid={`stats-row-${key}`}
-              className="flex items-baseline justify-between gap-2 border-b border-neutral-200/70 dark:border-[#353535] pb-1 last:border-b-0 last:pb-0"
+              className="flex min-w-0 items-baseline justify-between gap-2 border-b border-neutral-200/70 dark:border-[#353535] pb-1 last:border-b-0 last:pb-0"
             >
-              <dt className="shrink-0 font-medium text-neutral-600 dark:text-neutral-300">{label}</dt>
+              <dt className="min-w-0 shrink-0 font-medium text-neutral-600 dark:text-neutral-300 break-words">{label}</dt>
               <dd className="min-w-0 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100 break-words">{value}</dd>
             </div>
           ))}

@@ -99,6 +99,7 @@ const AnnotationCanvas = ({
   draftShape = null,
   lasers = [],
   readOnly = false,
+  isLowPower = false,
   canAnnotate = true,
   tool = "mouse",
   color = "#ef4444",
@@ -124,8 +125,11 @@ const AnnotationCanvas = ({
   const cancelledTextRef = useRef(false)
   const [textEditor, setTextEditor] = useState(null)
   const rect = useContainedMediaRect(containerRef, videoRef)
-  const dpr =
-    typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1
+  const dpr = isLowPower
+    ? 1
+    : typeof window !== "undefined"
+      ? Math.min(window.devicePixelRatio || 1, 2)
+      : 1
 
   const interactive =
     !readOnly && canAnnotate && tool !== "mouse"

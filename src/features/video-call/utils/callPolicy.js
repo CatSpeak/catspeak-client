@@ -25,6 +25,7 @@ export const DEFAULT_MEDIA_FLAGS = Object.freeze({
   subscriberAllowPause: true,
   layoutAutoDefault: true,
   adaptiveEffectsCaps: true,
+  lowPowerSuggestionEnabled: true,
 })
 
 export function normalizeEgressProfile(egressProfile) {
@@ -129,6 +130,9 @@ export function normalizeMediaFlags(raw) {
     adaptiveEffectsCaps: normalizeMediaFlagBoolean(
       source.adaptiveEffectsCaps ?? source.adaptive_effects_caps,
     ),
+    lowPowerSuggestionEnabled: normalizeMediaFlagBoolean(
+      source.lowPowerSuggestionEnabled ?? source.low_power_suggestion_enabled,
+    ),
   }
 }
 
@@ -206,6 +210,7 @@ export function resolveCallPolicy(
     participantCount = 0,
     isPresenter = false,
     mediaFlags = null,
+    isLowPower = false,
   } = {},
 ) {
   const profile = normalizeEgressProfile(egressProfile)
@@ -220,7 +225,7 @@ export function resolveCallPolicy(
     isLargeRoom && !isPresenter && !isScreenSharing
   const scalabilityMode =
     videoCodec === CAMERA_CODEC_VP9
-      ? isScreenSharing || isMobile || isCappedNonPresenter
+      ? isScreenSharing || isMobile || isCappedNonPresenter || isLowPower
         ? "L2T2_KEY"
         : "L3T3_KEY"
       : undefined
@@ -238,8 +243,9 @@ export function resolveCallPolicy(
   let simulcastLayers
   let videoEncoding
 
-  if (isScreenSharing) {
-    // Universal co-publish budget when sharing screen: 360p, max 2 layers.
+  if (isScreenSharing || isLowPower) {
+    // Universal co-publish budget when sharing screen or in low-power mode:
+    // 360p @ 15fps cap, max 2 layers.
     cameraPreset = "h360"
     simulcastPresets = ["h180", "h360"]
     simulcastLayers = [
@@ -304,6 +310,7 @@ export function resolveCallPolicy(
     highQuality: hq,
     isScreenSharing: Boolean(isScreenSharing),
     isMobile: Boolean(isMobile),
+    isLowPower: Boolean(isLowPower),
     isLargeRoom,
     isPresenter: Boolean(isPresenter),
     mediaFlags: flags,
@@ -397,6 +404,7 @@ export function resolveSubscriptionPlan(
     options.roomParticipantCount > 0
   const isStripCollapsed = options?.isStripCollapsed === true
   const isDataSaver = options?.isDataSaver === true
+  const isLowPower = options?.isLowPower === true
   const isInAppPiP = options?.isInAppPiP === true
 
   const hasGatingOption =
@@ -408,6 +416,7 @@ export function resolveSubscriptionPlan(
     presenterParticipantId !== null ||
     options?.raisedHandIds != null ||
     isDataSaver ||
+    isLowPower ||
     isInAppPiP ||
     options?.heldSpeakerIds != null
 
@@ -454,7 +463,7 @@ export function resolveSubscriptionPlan(
 
   if (isDataSaver || isStripCollapsed) {
     cap = 0
-  } else if (isInAppPiP) {
+  } else if (isInAppPiP || isLowPower) {
     cap = screenShareActive ? 0 : Math.min(cap, 1)
   }
 
@@ -532,14 +541,19 @@ export function resolveSubscriptionPlan(
 
     if (hasGatingOption || isStandard) {
       decision.subscribed = decision.essential
-      if (decision.subscribed && isStandard) {
-        // When no screen share is active, let the primary tile adapt freely
-        // (undefined -> AdaptiveStream selects MEDIUM/HIGH up to tile size).
-        decision.quality =
-          !screenShareActive &&
-          publication.participantId === primaryParticipantId
-            ? undefined
-            : VIDEO_QUALITY_LOW
+      if (decision.subscribed) {
+        if (isLowPower) {
+          // ADR-0026: low-power subscribers cap remote gallery cameras at LOW.
+          decision.quality = VIDEO_QUALITY_LOW
+        } else if (isStandard) {
+          // When no screen share is active, let the primary tile adapt freely
+          // (undefined -> AdaptiveStream selects MEDIUM/HIGH up to tile size).
+          decision.quality =
+            !screenShareActive &&
+            publication.participantId === primaryParticipantId
+              ? undefined
+              : VIDEO_QUALITY_LOW
+        }
       }
     }
 
