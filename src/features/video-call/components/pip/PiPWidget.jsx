@@ -42,9 +42,13 @@ const PiPWidget = () => {
     if (!isPiP) dispatch(setPipFallbackMode(false))
   }, [isPiP, dispatch])
 
-  // Check if browser supports modern Document PiP API
+  // Check if browser supports modern Document PiP API or Electron window PiP
   const isDocumentPiPSupported = useMemo(() => {
-    return typeof window !== "undefined" && "documentPictureInPicture" in window
+    return (
+      typeof window !== "undefined" &&
+      (window.catspeakDesktop?.supportsWindowPiP === true ||
+        "documentPictureInPicture" in window)
+    )
   }, [])
 
   if (!shouldRender) return null

@@ -32,7 +32,12 @@ const DocumentPiPWindow = ({ children }) => {
 
     const openPiP = async () => {
       try {
-        if (!("documentPictureInPicture" in window)) return
+        const isDesktopWindowPiP =
+          typeof window !== "undefined" &&
+          window.catspeakDesktop?.supportsWindowPiP === true
+        if (!isDesktopWindowPiP && !("documentPictureInPicture" in window)) {
+          return
+        }
 
         // Request a new window or use the one created in the click handler
         let newPipWindow
@@ -40,9 +45,16 @@ const DocumentPiPWindow = ({ children }) => {
           newPipWindow = await window.__pipWindowPromise
           window.__pipWindowPromise = null // Consume it
           window.__activePipWindow = newPipWindow
-        } else if (window.__activePipWindow) {
+        } else if (window.__activePipWindow && !window.__activePipWindow.closed) {
           // StrictMode: reuse the window from the first mount
           newPipWindow = window.__activePipWindow
+        } else if (isDesktopWindowPiP) {
+          newPipWindow = window.open(
+            "about:blank",
+            "catspeak-pip",
+            "width=400,height=300",
+          )
+          window.__activePipWindow = newPipWindow
         } else {
           newPipWindow = await window.documentPictureInPicture.requestWindow({
             width: 400,
@@ -51,7 +63,7 @@ const DocumentPiPWindow = ({ children }) => {
           window.__activePipWindow = newPipWindow
         }
 
-        if (!newPipWindow) {
+        if (!newPipWindow || newPipWindow.closed) {
           // Never leave the user in an invisible PiP state.
           store.dispatch(setPipFallbackMode(true))
           return
@@ -60,22 +72,35 @@ const DocumentPiPWindow = ({ children }) => {
         if (!isMounted && !store.getState().videoCall.isPiP) {
           newPipWindow.close()
           window.__activePipWindow = null
+          window.__pipWindow = null
           return
         }
 
         openedAt = Date.now()
+        newPipWindow.document.title = document.title || "Catspeak"
 
-        // Copy styles from main document to PiP document using cloneNode
+        // Copy styles from main document to PiP document using cloneNode.
+        // Resolve relative stylesheet hrefs to absolute URLs so they load in about:blank windows.
         const styleElements = document.querySelectorAll(
           'link[rel="stylesheet"], style',
         )
         styleElements.forEach((el) => {
           try {
-            newPipWindow.document.head.appendChild(el.cloneNode(true))
+            const clone = el.cloneNode(true)
+            if (el.tagName === "LINK" && el.href) {
+              clone.setAttribute("href", el.href)
+            }
+            newPipWindow.document.head.appendChild(clone)
           } catch (e) {
             console.warn("Failed to copy style element to PiP window:", e)
           }
         })
+
+        // Ensure the PiP document fills the OS popup without scrollbars.
+        const resetStyle = newPipWindow.document.createElement("style")
+        resetStyle.textContent =
+          "html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }"
+        newPipWindow.document.head.appendChild(resetStyle)
 
         // Copy tailwind dark mode classes or other classes on body/html
         const syncTheme = () => {
@@ -98,11 +123,12 @@ const DocumentPiPWindow = ({ children }) => {
           attributeFilter: ["class", "style"],
         })
 
-
-
-        // Listen for user closing the OS window
+        // Listen for user closing the OS window (both pagehide and beforeunload
+        // so Electron popup windows and Chrome Document PiP both fire once).
+        let closeHandled = false
         const handlePageHide = () => {
-          if (!isMounted) return
+          if (!isMounted || closeHandled) return
+          closeHandled = true
           // A window that dies right after opening means the browser/WebView
           // refused Document PiP. Do not silently return to the call page —
           // surface the in-app widget and leave /meet if we are still there.
@@ -126,6 +152,7 @@ const DocumentPiPWindow = ({ children }) => {
           returnToCall()
         }
         newPipWindow.addEventListener("pagehide", handlePageHide)
+        newPipWindow.addEventListener("beforeunload", handlePageHide)
 
         activePipWindow = newPipWindow
         setPipWindow(newPipWindow)
@@ -149,10 +176,11 @@ const DocumentPiPWindow = ({ children }) => {
       if (!isPiPActive) {
         if (window.documentPictureInPicture?.window) {
           window.documentPictureInPicture.window.close()
-        } else if (activePipWindow) {
+        } else if (activePipWindow && !activePipWindow.closed) {
           activePipWindow.close()
         }
         window.__activePipWindow = null
+        window.__pipWindow = null
       }
     }
   }, [returnToCall])
