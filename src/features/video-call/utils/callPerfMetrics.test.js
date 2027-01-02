@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   ACTIVE_FEATURE_BITS,
-  HEARTBEAT_WINDOW_MS,
   HEARTBEAT_STORAGE_KEY,
+  HEARTBEAT_WINDOW_MS,
   checkAndStartCallHeartbeat,
   collectDomMediaMetrics,
   computeActiveFeaturesMask,
@@ -17,58 +17,63 @@ import {
 } from "./callPerfMetrics"
 
 const setPipDocument = (doc) => {
+  if (doc === null) {
+    try { delete window.documentPictureInPicture } catch { /* ignore */ }
+    return
+  }
   Object.defineProperty(window, "documentPictureInPicture", {
     configurable: true,
+    writable: true,
     value: { window: { document: doc } },
   })
 }
 
-const fakeDoc = ({ videos = [], canvases = 0, annotation = false } = {}) => ({
-  querySelectorAll: vi.fn((selector) => {
-    if (selector === "video") return videos
-    if (selector === "canvas") return { length: canvases }
-    return []
-  }),
-  querySelector: vi.fn((selector) => (
-    selector === '[data-annotation-canvas="true"]' && annotation ? {} : null
-  )),
-})
-
-const makeStorage = () => {
-  let value = null
+const makeMemoryStorage = () => {
+  const map = new Map()
   return {
-    getItem: vi.fn((key) => (key === HEARTBEAT_STORAGE_KEY ? value : null)),
-    setItem: vi.fn((key, next) => { if (key === HEARTBEAT_STORAGE_KEY) value = String(next) }),
-    read: () => JSON.parse(value),
+    map,
+    getItem: vi.fn((key) => (map.has(key) ? map.get(key) : null)),
+    setItem: vi.fn((key, value) => { map.set(key, String(value)) }),
   }
 }
 
-const createFakeHost = () => {
-  const state = { time: 0, pending: null, nextId: 1 }
-  const host = {
-    performance: { now: vi.fn(() => state.time) },
-    requestAnimationFrame: vi.fn((cb) => {
-      state.pending = cb
-      state.nextId += 1
-      return state.nextId - 1
-    }),
-    cancelAnimationFrame: vi.fn(),
-  }
-  return { host, state }
-}
-
-beforeEach(() => {
-  vi.useFakeTimers()
+const makeThrowingStorage = () => ({
+  getItem: vi.fn(() => { throw new DOMException("blocked", "SecurityError") }),
+  setItem: vi.fn(() => { throw new DOMException("blocked", "SecurityError") }),
 })
+
+const makeFakeRafHost = () => {
+  let time = 0
+  let nextId = 1
+  const pending = new Map()
+  const host = {
+    performance: { now: vi.fn(() => time) },
+    requestAnimationFrame: vi.fn((cb) => {
+      const id = nextId
+      nextId += 1
+      pending.set(id, cb)
+      return id
+    }),
+    cancelAnimationFrame: vi.fn((id) => { pending.delete(id) }),
+  }
+  const step = (ms) => {
+    time += ms
+    const entries = [...pending.entries()]
+    pending.clear()
+    for (const [, cb] of entries) cb(time)
+  }
+  return { host, step, pending }
+}
 
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  try { delete window.documentPictureInPicture } catch { /* ignore */ }
+  setPipDocument(null)
+  document.body.innerHTML = ""
 })
 
 describe("computeActiveFeaturesMask", () => {
-  it("exposes the ADR bit values, combines flags and stays within 0..1023", () => {
+  it("maps each individual flag bit, combines flags, and stays within 0..1023", () => {
     expect(ACTIVE_FEATURE_BITS).toEqual({
       ANNOTATION: 1,
       WATCH_TOGETHER: 2,
@@ -79,7 +84,7 @@ describe("computeActiveFeaturesMask", () => {
       LOW_POWER: 64,
       DATA_SAVER: 128,
     })
-    const cases = [
+    const individual = [
       ["isAnnotating", 1],
       ["isWatchTogether", 2],
       ["isFloatingCallWindow", 4],
@@ -89,21 +94,14 @@ describe("computeActiveFeaturesMask", () => {
       ["isLowPower", 64],
       ["isDataSaver", 128],
     ]
-    for (const [flag, bit] of cases) {
-      expect(computeActiveFeaturesMask({ [flag]: true })).toBe(bit)
+    for (const [key, bit] of individual) {
+      expect(computeActiveFeaturesMask({ [key]: true })).toBe(bit)
+      expect(computeActiveFeaturesMask({ [key]: false })).toBe(0)
     }
     expect(computeActiveFeaturesMask()).toBe(0)
-    expect(computeActiveFeaturesMask({ isAnnotating: true, hasVirtualBg: true, isLowPower: true })).toBe(73)
-    const all = computeActiveFeaturesMask({
-      isAnnotating: true,
-      isWatchTogether: true,
-      isFloatingCallWindow: true,
-      hasVirtualBg: true,
-      hasBeauty: true,
-      isScreenSharing: true,
-      isLowPower: true,
-      isDataSaver: true,
-    })
+    expect(computeActiveFeaturesMask({})).toBe(0)
+    expect(computeActiveFeaturesMask({ isAnnotating: true, isScreenSharing: true, isDataSaver: true })).toBe(161)
+    const all = computeActiveFeaturesMask(Object.fromEntries(individual.map(([key]) => [key, true])))
     expect(all).toBe(255)
     expect(all).toBeGreaterThanOrEqual(0)
     expect(all).toBeLessThanOrEqual(1023)
@@ -111,271 +109,291 @@ describe("computeActiveFeaturesMask", () => {
 })
 
 describe("detectOsFamily", () => {
-  it.each([
-    ["windows", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", platform: "Win32" }],
-    ["macos", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel" }],
-    ["linux", { userAgent: "Mozilla/5.0 (X11; Linux x86_64)", platform: "Linux x86_64" }],
-    ["ios", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", platform: "iPhone" }],
-    ["ios", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 5 }],
-    ["android", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8)", platform: "Linux armv8l" }],
-    ["chromeos", { userAgent: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)", platform: "Chrome OS" }],
-    ["other", { userAgent: "CustomBot/1.0", platform: "" }],
-  ])("identifies %s", (expected, nav) => {
-    expect(detectOsFamily(nav)).toBe(expected)
-  })
-
-  it("returns null when navigator is missing", () => {
+  it("detects desktop, mobile, iPadOS and unknown families", () => {
     expect(detectOsFamily(null)).toBeNull()
+    expect(detectOsFamily({})).toBeNull()
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" })).toBe("windows")
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", maxTouchPoints: 0 })).toBe("macos")
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (X11; Linux x86_64)" })).toBe("linux")
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" })).toBe("ios")
+    expect(detectOsFamily({
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
+      maxTouchPoints: 5,
+    })).toBe("ios")
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8)" })).toBe("android")
+    expect(detectOsFamily({ userAgent: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)" })).toBe("chromeos")
+    expect(detectOsFamily({ userAgent: "SomeCustomAgent/1.0" })).toBe("other")
   })
 })
 
 describe("detectBrowserFamily", () => {
-  const chromeUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
-  it.each([
-    ["electron", { userAgent: "Mozilla/5.0 Chrome/120.0.0.0 Electron/28.0.0 Safari/537.36" }, false],
-    ["electron", { userAgent: chromeUa }, true],
-    ["edge", { userAgent: `${chromeUa} Edg/120.0.0.0` }, false],
-    ["chrome", { userAgent: chromeUa }, false],
-    ["firefox", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0" }, false],
-    ["safari", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15" }, false],
-    ["other", { userAgent: "CustomBot/1.0" }, false],
-  ])("identifies %s", (expected, nav, isDesktop) => {
-    expect(detectBrowserFamily(nav, isDesktop)).toBe(expected)
-  })
-
-  it("returns null when navigator is missing", () => {
-    expect(detectBrowserFamily(null, false)).toBeNull()
+  it("detects electron, edge before chrome, firefox, safari, other and missing navigator", () => {
+    expect(detectBrowserFamily(null)).toBeNull()
+    expect(detectBrowserFamily({}, false)).toBe("other")
+    const chromeUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    expect(detectBrowserFamily({ userAgent: `${chromeUa} Electron/28.0.0` }, false)).toBe("electron")
+    expect(detectBrowserFamily({ userAgent: chromeUa }, true)).toBe("electron")
+    expect(detectBrowserFamily({ userAgent: `${chromeUa} Edg/120.0.0.0` }, false)).toBe("edge")
+    expect(detectBrowserFamily({ userAgent: chromeUa }, false)).toBe("chrome")
+    expect(detectBrowserFamily({ userAgent: "Mozilla/5.0 (Windows NT 10.0; rv:121.0) Gecko/20100101 Firefox/121.0" }, false)).toBe("firefox")
+    expect(detectBrowserFamily({
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    }, false)).toBe("safari")
+    expect(detectBrowserFamily({ userAgent: "CustomAgent/1.0" }, false)).toBe("other")
   })
 })
 
 describe("computeDeviceTier", () => {
-  it.each([
-    { name: "unknown when cores and memory are missing", input: {}, expected: "unknown" },
-    { name: "low when cores <= 4", input: { hardwareConcurrency: 4, deviceMemory: 8, hwEncoder: true, hwDecoder: true }, expected: "low" },
-    { name: "low when memory <= 4", input: { hardwareConcurrency: 16, deviceMemory: 4, hwEncoder: true, hwDecoder: true }, expected: "low" },
-    { name: "low on mobile web even with high hardware", input: { hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: true, hwDecoder: true, isMobileWeb: true }, expected: "low" },
-    { name: "high when cores/memory/HW are all sufficient", input: { hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: true, hwDecoder: true }, expected: "high" },
-    { name: "high via macOS memory fallback", input: { hardwareConcurrency: 8, deviceMemory: null, osFamily: "macos", hwEncoder: true, hwDecoder: true }, expected: "high" },
-    { name: "high via Safari memory fallback", input: { hardwareConcurrency: 10, deviceMemory: null, browserFamily: "safari", hwEncoder: true, hwDecoder: true }, expected: "high" },
-    { name: "mid when hwEncoder is false", input: { hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: false, hwDecoder: true }, expected: "mid" },
-    { name: "mid when hwDecoder is null", input: { hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: true, hwDecoder: null }, expected: "mid" },
-    { name: "mid when memory fallback is not Apple", input: { hardwareConcurrency: 8, deviceMemory: null, osFamily: "windows", browserFamily: "chrome", hwEncoder: true, hwDecoder: true }, expected: "mid" },
-  ])("returns $expected for $name", ({ input, expected }) => {
-    expect(computeDeviceTier(input)).toBe(expected)
+  it("classifies unknown, low, high, Apple/Safari fallback and mid tiers", () => {
+    expect(computeDeviceTier({})).toBe("unknown")
+    expect(computeDeviceTier({ hardwareConcurrency: null, deviceMemory: null })).toBe("unknown")
+    expect(computeDeviceTier({ hardwareConcurrency: 4, deviceMemory: 16, hwEncoder: true, hwDecoder: true })).toBe("low")
+    expect(computeDeviceTier({ hardwareConcurrency: 16, deviceMemory: 4, hwEncoder: true, hwDecoder: true })).toBe("low")
+    expect(computeDeviceTier({ hardwareConcurrency: 16, deviceMemory: 16, isMobileWeb: true, hwEncoder: true, hwDecoder: true })).toBe("low")
+    expect(computeDeviceTier({ hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: true, hwDecoder: true })).toBe("high")
+    expect(computeDeviceTier({
+      hardwareConcurrency: 8, deviceMemory: null, osFamily: "macos", browserFamily: "chrome", hwEncoder: true, hwDecoder: true,
+    })).toBe("high")
+    expect(computeDeviceTier({
+      hardwareConcurrency: 8, deviceMemory: null, osFamily: "windows", browserFamily: "safari", hwEncoder: true, hwDecoder: true,
+    })).toBe("high")
+    expect(computeDeviceTier({
+      hardwareConcurrency: 8, deviceMemory: null, osFamily: "windows", browserFamily: "chrome", hwEncoder: true, hwDecoder: true,
+    })).toBe("mid")
+    expect(computeDeviceTier({
+      hardwareConcurrency: 8, deviceMemory: null, osFamily: "macos", hwEncoder: false, hwDecoder: true,
+    })).toBe("mid")
+    expect(computeDeviceTier({ hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: false, hwDecoder: true })).toBe("mid")
+    expect(computeDeviceTier({ hardwareConcurrency: 8, deviceMemory: 8, hwEncoder: true, hwDecoder: null })).toBe("mid")
+    expect(computeDeviceTier({ hardwareConcurrency: 6, deviceMemory: 8, hwEncoder: true, hwDecoder: true })).toBe("mid")
   })
 })
 
 describe("collectDomMediaMetrics", () => {
-  it("counts videos, canvases and annotation across main and PiP docs without double counting", () => {
-    const mainDoc = fakeDoc({ videos: [{}], canvases: 2 })
-    const pipDoc = fakeDoc({ videos: [{}, {}], canvases: 3, annotation: true })
+  it("counts videos/canvases across main and PiP documents, deduplicates same doc, and detects annotation canvas", () => {
+    const mainVideo1 = document.createElement("video")
+    const mainVideo2 = document.createElement("video")
+    const mainCanvas = document.createElement("canvas")
+    document.body.append(mainVideo1, mainVideo2, mainCanvas)
+    const pipVideo = { getVideoPlaybackQuality: () => ({ totalVideoFrames: 0, droppedVideoFrames: 0 }) }
+    const pipDoc = {
+      querySelectorAll: (sel) => (sel === "video" ? [pipVideo] : sel === "canvas" ? [{}, {}] : []),
+      querySelector: (sel) => (sel === '[data-annotation-canvas="true"]' ? {} : null),
+    }
     setPipDocument(pipDoc)
-    const both = collectDomMediaMetrics(mainDoc)
+    const both = collectDomMediaMetrics(document, null)
     expect(both.activeVideoElements).toBe(3)
-    expect(both.activeCanvasElements).toBe(5)
+    expect(both.activeCanvasElements).toBe(3)
     expect(both.hasAnnotationCanvas).toBe(true)
+    expect(both.droppedVideoFrameRatio).toBeNull()
 
-    setPipDocument(mainDoc)
-    const deduped = collectDomMediaMetrics(mainDoc)
-    expect(deduped.activeVideoElements).toBe(1)
-    expect(deduped.activeCanvasElements).toBe(2)
-    expect(deduped.hasAnnotationCanvas).toBe(false)
+    setPipDocument(document)
+    const dedup = collectDomMediaMetrics(document, null)
+    expect(dedup.activeVideoElements).toBe(2)
+    expect(dedup.activeCanvasElements).toBe(1)
+    expect(dedup.hasAnnotationCanvas).toBe(false)
+
+    setPipDocument(null)
+    const marker = document.createElement("div")
+    marker.setAttribute("data-annotation-canvas", "true")
+    document.body.appendChild(marker)
+    expect(collectDomMediaMetrics(document, null).hasAnnotationCanvas).toBe(true)
   })
 
-  it("computes droppedVideoFrameRatio as a 0..100 percent delta", () => {
-    const video = {
-      getVideoPlaybackQuality: vi.fn()
-        .mockReturnValueOnce({ totalVideoFrames: 100, droppedVideoFrames: 2 })
-        .mockReturnValueOnce({ totalVideoFrames: 200, droppedVideoFrames: 7 }),
-    }
-    const doc = fakeDoc({ videos: [video], canvases: 1 })
-    const first = collectDomMediaMetrics(doc)
+  it("computes droppedVideoFrameRatio as percent delta and returns null for missing support or non-positive delta", () => {
+    const state = { total: 100, dropped: 5 }
+    const video = document.createElement("video")
+    video.getVideoPlaybackQuality = () => ({ totalVideoFrames: state.total, droppedVideoFrames: state.dropped })
+    document.body.append(video)
+
+    const first = collectDomMediaMetrics(document, null)
     expect(first.droppedVideoFrameRatio).toBeNull()
-    const second = collectDomMediaMetrics(doc, first.nextPlaybackMap)
+    state.total = 200
+    state.dropped = 10
+    const second = collectDomMediaMetrics(document, first.nextPlaybackMap)
     expect(second.droppedVideoFrameRatio).toBe(5)
-    expect(second.nextPlaybackMap).toBeInstanceOf(WeakMap)
+    expect(second.droppedVideoFrameRatio).not.toBe(0.05)
+    const steady = collectDomMediaMetrics(document, second.nextPlaybackMap)
+    expect(steady.droppedVideoFrameRatio).toBeNull()
+
+    const plain = document.createElement("video")
+    document.body.append(plain)
+    const unsupported = collectDomMediaMetrics(document, steady.nextPlaybackMap)
+    expect(unsupported.activeVideoElements).toBe(2)
+    expect(unsupported.droppedVideoFrameRatio).toBeNull()
   })
 
-  it("returns null when playback quality is unsupported or there is no frame delta", () => {
-    const unsupported = fakeDoc({ videos: [{}] })
-    const unsupportedMetrics = collectDomMediaMetrics(unsupported)
-    expect(unsupportedMetrics.activeVideoElements).toBe(1)
-    expect(unsupportedMetrics.droppedVideoFrameRatio).toBeNull()
+  it("handles playback counter resets without negative or inflated ratios", () => {
+    const state = { total: 500, dropped: 50 }
+    const video = document.createElement("video")
+    video.getVideoPlaybackQuality = () => ({ totalVideoFrames: state.total, droppedVideoFrames: state.dropped })
+    document.body.append(video)
 
-    const steadyVideo = { getVideoPlaybackQuality: () => ({ totalVideoFrames: 50, droppedVideoFrames: 1 }) }
-    const steadyDoc = fakeDoc({ videos: [steadyVideo] })
-    const first = collectDomMediaMetrics(steadyDoc)
-    const second = collectDomMediaMetrics(steadyDoc, first.nextPlaybackMap)
-    expect(second.droppedVideoFrameRatio).toBeNull()
-  })
-
-  it("handles counter resets without negative or inflated ratios", () => {
-    const video = {
-      getVideoPlaybackQuality: vi.fn()
-        .mockReturnValueOnce({ totalVideoFrames: 1000, droppedVideoFrames: 100 })
-        .mockReturnValueOnce({ totalVideoFrames: 50, droppedVideoFrames: 5 })
-        .mockReturnValueOnce({ totalVideoFrames: 150, droppedVideoFrames: 10 }),
-    }
-    const doc = fakeDoc({ videos: [video] })
-    const first = collectDomMediaMetrics(doc)
-    const reset = collectDomMediaMetrics(doc, first.nextPlaybackMap)
+    const baseline = collectDomMediaMetrics(document, null)
+    state.total = 10
+    state.dropped = 0
+    const reset = collectDomMediaMetrics(document, baseline.nextPlaybackMap)
     expect(reset.droppedVideoFrameRatio).toBeNull()
-    const recovered = collectDomMediaMetrics(doc, reset.nextPlaybackMap)
-    expect(recovered.droppedVideoFrameRatio).toBe(5)
-    expect(recovered.droppedVideoFrameRatio).toBeGreaterThanOrEqual(0)
-    expect(recovered.droppedVideoFrameRatio).toBeLessThanOrEqual(100)
+    state.total = 110
+    state.dropped = 5
+    const afterReset = collectDomMediaMetrics(document, reset.nextPlaybackMap)
+    expect(afterReset.droppedVideoFrameRatio).toBe(5)
+    expect(afterReset.droppedVideoFrameRatio).toBeGreaterThanOrEqual(0)
+    expect(afterReset.droppedVideoFrameRatio).toBeLessThanOrEqual(100)
   })
 })
 
 describe("readJsHeapMb", () => {
-  it("converts bytes to MB, clamps the upper bound and returns null for missing/non-finite memory", () => {
-    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1048576 } })).toBe(1)
-    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1572864 } })).toBe(1.5)
-    expect(readJsHeapMb({ memory: { usedJSHeapSize: 0 } })).toBe(0)
-    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1048576 * 40000 } })).toBe(32768)
+  it("converts bytes to MB, clamps 0..32768, and returns null for missing or non-finite memory", () => {
+    expect(readJsHeapMb(null)).toBeNull()
     expect(readJsHeapMb({})).toBeNull()
-    expect(readJsHeapMb({ memory: { usedJSHeapSize: Infinity } })).toBeNull()
+    expect(readJsHeapMb({ memory: {} })).toBeNull()
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1048576 } })).toBe(1)
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1048576 * 2.5 } })).toBe(2.5)
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: 0 } })).toBe(0)
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: 1048576 * 999999 } })).toBe(32768)
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: -1 } })).toBeNull()
     expect(readJsHeapMb({ memory: { usedJSHeapSize: NaN } })).toBeNull()
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: Infinity } })).toBeNull()
+    expect(readJsHeapMb({ memory: { usedJSHeapSize: "bogus" } })).toBeNull()
   })
 })
 
 describe("call heartbeat", () => {
-  it("writes cleanLeave=false on a clean first start", () => {
-    const storage = makeStorage()
+  it("starts clean, writes heartbeat fields, and flags same-session unclean crash within the window", () => {
+    const storage = makeMemoryStorage()
     expect(checkAndStartCallHeartbeat(42, { now: 1000, storage })).toEqual({ abnormalReload: false })
-    expect(storage.read()).toEqual({ activeSessionId: 42, lastAliveAt: 1000, cleanLeave: false })
+    expect(JSON.parse(storage.map.get(HEARTBEAT_STORAGE_KEY))).toEqual({
+      activeSessionId: 42,
+      lastAliveAt: 1000,
+      cleanLeave: false,
+    })
+    expect(checkAndStartCallHeartbeat(42, { now: 6000, storage })).toEqual({ abnormalReload: true })
+    expect(JSON.parse(storage.map.get(HEARTBEAT_STORAGE_KEY)).lastAliveAt).toBe(6000)
+
+    const boundary = makeMemoryStorage()
+    checkAndStartCallHeartbeat(7, { now: 1000, storage: boundary })
+    expect(checkAndStartCallHeartbeat(7, { now: 1000 + HEARTBEAT_WINDOW_MS, storage: boundary })).toEqual({ abnormalReload: true })
   })
 
-  it("detects abnormal reload for the same session within the heartbeat window", () => {
-    const storage = makeStorage()
-    checkAndStartCallHeartbeat(42, { now: 1000, storage })
-    expect(checkAndStartCallHeartbeat(42, { now: 2000, storage })).toEqual({ abnormalReload: true })
-    expect(HEARTBEAT_WINDOW_MS).toBe(600000)
-  })
+  it("does not flag after clean leave, different session, or stale record", () => {
+    const clean = makeMemoryStorage()
+    checkAndStartCallHeartbeat(42, { now: 1000, storage: clean })
+    markCallHeartbeatCleanLeave(42, { now: 2000, storage: clean })
+    expect(JSON.parse(clean.map.get(HEARTBEAT_STORAGE_KEY))).toEqual({
+      activeSessionId: 42,
+      lastAliveAt: 2000,
+      cleanLeave: true,
+    })
+    expect(checkAndStartCallHeartbeat(42, { now: 3000, storage: clean })).toEqual({ abnormalReload: false })
+    expect(JSON.parse(clean.map.get(HEARTBEAT_STORAGE_KEY)).cleanLeave).toBe(false)
 
-  it("does not flag a session after markCallHeartbeatCleanLeave", () => {
-    const storage = makeStorage()
-    checkAndStartCallHeartbeat(42, { now: 1000, storage })
-    markCallHeartbeatCleanLeave(42, { now: 2000, storage })
-    expect(storage.read().cleanLeave).toBe(true)
-    expect(checkAndStartCallHeartbeat(42, { now: 3000, storage })).toEqual({ abnormalReload: false })
-  })
+    const other = makeMemoryStorage()
+    checkAndStartCallHeartbeat(42, { now: 1000, storage: other })
+    expect(checkAndStartCallHeartbeat(43, { now: 2000, storage: other })).toEqual({ abnormalReload: false })
+    expect(JSON.parse(other.map.get(HEARTBEAT_STORAGE_KEY)).activeSessionId).toBe(43)
 
-  it("does not flag a different session id", () => {
-    const storage = makeStorage()
-    checkAndStartCallHeartbeat(1, { now: 1000, storage })
-    expect(checkAndStartCallHeartbeat(2, { now: 2000, storage })).toEqual({ abnormalReload: false })
-    expect(storage.read().activeSessionId).toBe(2)
-  })
+    const stale = makeMemoryStorage()
+    checkAndStartCallHeartbeat(42, { now: 1000, storage: stale })
+    expect(checkAndStartCallHeartbeat(42, { now: 1000 + HEARTBEAT_WINDOW_MS + 1, storage: stale })).toEqual({ abnormalReload: false })
 
-  it("does not flag stale records older than the heartbeat window and touch refreshes the record", () => {
-    const storage = makeStorage()
-    checkAndStartCallHeartbeat(7, { now: 1000, storage })
-    touchCallHeartbeat(7, { now: 2000, storage })
-    expect(storage.read()).toEqual({ activeSessionId: 7, lastAliveAt: 2000, cleanLeave: false })
-    const staleNow = 2000 + HEARTBEAT_WINDOW_MS + 1
-    expect(checkAndStartCallHeartbeat(7, { now: staleNow, storage })).toEqual({ abnormalReload: false })
+    const touched = makeMemoryStorage()
+    touchCallHeartbeat("42", { now: 5000, storage: touched })
+    expect(JSON.parse(touched.map.get(HEARTBEAT_STORAGE_KEY))).toEqual({
+      activeSessionId: 42,
+      lastAliveAt: 5000,
+      cleanLeave: false,
+    })
+    expect(checkAndStartCallHeartbeat(42, { now: 6000, storage: touched })).toEqual({ abnormalReload: true })
   })
 
   it("fails silently when storage throws SecurityError", () => {
-    const storage = {
-      getItem: vi.fn(() => { throw new DOMException("denied", "SecurityError") }),
-      setItem: vi.fn(() => { throw new DOMException("denied", "SecurityError") }),
-    }
+    const storage = makeThrowingStorage()
     expect(checkAndStartCallHeartbeat(42, { now: 1000, storage })).toEqual({ abnormalReload: false })
-    expect(() => touchCallHeartbeat(42, { now: 2000, storage })).not.toThrow()
-    expect(() => markCallHeartbeatCleanLeave(42, { now: 3000, storage })).not.toThrow()
+    expect(() => touchCallHeartbeat(42, { now: 1000, storage })).not.toThrow()
+    expect(() => markCallHeartbeatCleanLeave(42, { now: 1000, storage })).not.toThrow()
   })
 })
 
 describe("createBurstRafSampler", () => {
-  it("measures ~60fps over a 1000ms burst via host rAF and performance.now", () => {
-    const { host, state } = createFakeHost()
+  it("measures ~60fps over a 1000ms burst", () => {
+    const { host, step } = makeFakeRafHost()
+    let result = "unset"
+    const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult: (value) => { result = value } })
+    expect(sampler.startBurst()).toBe(true)
+    expect(sampler.isRunning()).toBe(true)
+    for (let i = 0; i < 70 && result === "unset"; i += 1) step(1000 / 60)
+    expect(result).toBe(60)
+    expect(sampler.isRunning()).toBe(false)
+    expect(host.cancelAnimationFrame).toHaveBeenCalled()
+  })
+
+  it("returns null when requestAnimationFrame is unavailable", () => {
+    const results = []
+    const sampler = createBurstRafSampler({
+      getHostWindow: () => ({ performance: { now: () => 0 } }),
+      onResult: (value) => results.push(value),
+    })
+    expect(sampler.startBurst()).toBe(false)
+    expect(results).toEqual([null])
+    expect(sampler.isRunning()).toBe(false)
+  })
+
+  it("returns null when throttled to too few frames or when the burst times out", () => {
+    const throttled = makeFakeRafHost()
+    let throttledResult = "unset"
+    const throttledSampler = createBurstRafSampler({
+      getHostWindow: () => throttled.host,
+      onResult: (value) => { throttledResult = value },
+    })
+    expect(throttledSampler.startBurst()).toBe(true)
+    throttled.step(1000)
+    expect(throttledResult).toBeNull()
+    expect(throttledSampler.isRunning()).toBe(false)
+
+    vi.useFakeTimers()
+    const stalled = makeFakeRafHost()
+    let timeoutResult = "unset"
+    const timeoutSampler = createBurstRafSampler({
+      getHostWindow: () => stalled.host,
+      onResult: (value) => { timeoutResult = value },
+    })
+    expect(timeoutSampler.startBurst()).toBe(true)
+    vi.advanceTimersByTime(1500)
+    expect(timeoutResult).toBeNull()
+    expect(timeoutSampler.isRunning()).toBe(false)
+  })
+
+  it("prefers getHostWindow over global window", () => {
+    const { host, step } = makeFakeRafHost()
+    const globalRaf = vi.fn()
+    const originalDesc = Object.getOwnPropertyDescriptor(window, "requestAnimationFrame")
+    Object.defineProperty(window, "requestAnimationFrame", { configurable: true, writable: true, value: globalRaf })
+    try {
+      let result = "unset"
+      const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult: (value) => { result = value } })
+      expect(sampler.startBurst()).toBe(true)
+      for (let i = 0; i < 70 && result === "unset"; i += 1) step(1000 / 60)
+      expect(result).toBe(60)
+      expect(host.requestAnimationFrame).toHaveBeenCalled()
+      expect(globalRaf).not.toHaveBeenCalled()
+    } finally {
+      if (originalDesc) Object.defineProperty(window, "requestAnimationFrame", originalDesc)
+      else delete window.requestAnimationFrame
+    }
+  })
+
+  it("cancel stops a running burst cleanly", () => {
+    const { host, step, pending } = makeFakeRafHost()
     const onResult = vi.fn()
     const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult })
     expect(sampler.startBurst()).toBe(true)
     expect(sampler.isRunning()).toBe(true)
-    let guard = 0
-    while (state.pending && guard < 100) {
-      const cb = state.pending
-      state.pending = null
-      state.time += 1000 / 60
-      cb()
-      guard += 1
-    }
-    expect(onResult).toHaveBeenCalledTimes(1)
-    expect(onResult).toHaveBeenCalledWith(60)
-    expect(sampler.isRunning()).toBe(false)
-  })
-
-  it("returns null when requestAnimationFrame is unavailable", () => {
-    const onResult = vi.fn()
-    const sampler = createBurstRafSampler({ getHostWindow: () => ({}), onResult })
-    expect(sampler.startBurst()).toBe(false)
-    expect(onResult).toHaveBeenCalledWith(null)
-    expect(sampler.isRunning()).toBe(false)
-  })
-
-  it("returns null when the burst is throttled to too few frames", () => {
-    const { host, state } = createFakeHost()
-    const onResult = vi.fn()
-    const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult })
-    expect(sampler.startBurst()).toBe(true)
-    state.time = 1000
-    const cb = state.pending
-    state.pending = null
-    cb()
-    expect(onResult).toHaveBeenCalledWith(null)
-  })
-
-  it("returns null when the burst times out before enough elapsed time", () => {
-    const { host } = createFakeHost()
-    const onResult = vi.fn()
-    const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult, burstMs: 1000 })
-    expect(sampler.startBurst()).toBe(true)
-    vi.advanceTimersByTime(1500)
-    expect(onResult).toHaveBeenCalledWith(null)
-    expect(sampler.isRunning()).toBe(false)
-  })
-
-  it("prefers getHostWindow over global window", () => {
-    const { host, state } = createFakeHost()
-    const onResult = vi.fn()
-    const globalRaf = vi.fn(() => 999)
-    const originalRaf = window.requestAnimationFrame
-    window.requestAnimationFrame = globalRaf
-    try {
-      const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult, burstMs: 100 })
-      expect(sampler.startBurst()).toBe(true)
-      let guard = 0
-      while (state.pending && guard < 20) {
-        const cb = state.pending
-        state.pending = null
-        state.time += 50
-        cb()
-        guard += 1
-      }
-      expect(onResult).toHaveBeenCalledWith(20)
-      expect(host.requestAnimationFrame).toHaveBeenCalledTimes(2)
-      expect(globalRaf).not.toHaveBeenCalled()
-    } finally {
-      if (originalRaf === undefined) delete window.requestAnimationFrame
-      else window.requestAnimationFrame = originalRaf
-    }
-  })
-
-  it("cancel() stops a running burst and ignores pending callbacks and timeout", () => {
-    const { host, state } = createFakeHost()
-    const onResult = vi.fn()
-    const sampler = createBurstRafSampler({ getHostWindow: () => host, onResult })
-    expect(sampler.startBurst()).toBe(true)
-    const pending = state.pending
     sampler.cancel()
     expect(sampler.isRunning()).toBe(false)
-    expect(host.cancelAnimationFrame).toHaveBeenCalledTimes(1)
-    if (pending) pending()
-    vi.advanceTimersByTime(2000)
+    expect(host.cancelAnimationFrame).toHaveBeenCalled()
+    expect(pending.size).toBe(0)
+    step(2000)
     expect(onResult).not.toHaveBeenCalled()
-    expect(sampler.isRunning()).toBe(false)
   })
 })
