@@ -208,7 +208,8 @@ describe("useUplinkGuard", () => {
       active: true,
       maxBitrate: 120_000,
       maxFramerate: 12,
-      scaleResolutionDownBy: 4,
+      // Clamped to 1 while effects already cap frame to 320p (prevents 320/4 = 80px crush).
+      scaleResolutionDownBy: 1,
     })
 
     // Polls 8, 9, 10 -> Tier 3 camera-only: hold q at 100kbps @ 8fps, NEVER turn off camera
@@ -219,7 +220,7 @@ describe("useUplinkGuard", () => {
     expect(camSender.getCurrentEncodings()[0]).toMatchObject({
       maxBitrate: 100_000,
       maxFramerate: 8,
-      scaleResolutionDownBy: 4,
+      scaleResolutionDownBy: 1,
     })
 
     // Recover: switch stats to healthy
@@ -1273,5 +1274,57 @@ describe("useUplinkGuard", () => {
     await flushPolls(6)
     expect(disableVideoEffects).not.toHaveBeenCalled()
     expect(guardRef.current.iosEffectsAutoPaused).toBe(false)
+  })
+
+  it("clamps scaleResolutionDownBy on lowest simulcast layer during Tier 1/2 with video effects and restores on Tier 0", async () => {
+    const camSender = createFakeSender(
+      [
+        { rid: "q", active: true, maxBitrate: 150_000, maxFramerate: 24, scaleResolutionDownBy: 4 },
+        { rid: "h", active: true, maxBitrate: 450_000, maxFramerate: 24, scaleResolutionDownBy: 2 },
+        { rid: "f", active: true, maxBitrate: 1_350_000, maxFramerate: 24, scaleResolutionDownBy: 1 },
+      ],
+      [{ type: "outbound-rtp", kind: "video", qualityLimitationReason: "none" }],
+    )
+    const room = createFakeRoom({ camSender, connectionQuality: "poor" })
+    const guardRef = await renderGuard({
+      room,
+      isScreenSharing: false,
+      isCameraEnabled: true,
+      hasVideoEffects: true,
+      segP95Ms: 10,
+      pollIntervalMs: 2000,
+    })
+
+    // 3 poor polls -> Tier 1 (effects active, not cpuConstrained): clamp q from 4 -> 2, bitrate unchanged.
+    await flushPolls(3)
+    expect(guardRef.current.tier).toBe(1)
+    let encs = camSender.getCurrentEncodings()
+    expect(encs[0].active).toBe(true)
+    expect(encs[0].scaleResolutionDownBy).toBe(2)
+    expect(encs[0].maxBitrate).toBe(150_000)
+    expect(encs[1].active).toBe(false)
+    expect(encs[2].active).toBe(false)
+
+    // 4 more poor polls (total 7) -> Tier 2: clamp q to 1 (no extra bitrate).
+    await flushPolls(4)
+    expect(guardRef.current.tier).toBe(2)
+    encs = camSender.getCurrentEncodings()
+    expect(encs[0].scaleResolutionDownBy).toBe(1)
+    expect(encs[0].maxBitrate).toBe(120_000)
+
+    // Recover step-by-step: Tier 2 -> Tier 1 (8 polls), then Tier 1 -> Tier 0 (8 polls).
+    room.localParticipant.connectionQuality = "good"
+    await flushPolls(8)
+    expect(guardRef.current.tier).toBe(1)
+    encs = camSender.getCurrentEncodings()
+    expect(encs[0].scaleResolutionDownBy).toBe(2)
+
+    await flushPolls(8)
+    expect(guardRef.current.tier).toBe(0)
+    encs = camSender.getCurrentEncodings()
+    expect(encs[0].scaleResolutionDownBy).toBe(4)
+    expect(encs[0].maxBitrate).toBe(150_000)
+    expect(encs[1].active).toBe(true)
+    expect(encs[2].active).toBe(true)
   })
 })

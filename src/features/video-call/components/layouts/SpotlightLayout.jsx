@@ -331,22 +331,38 @@ const SpotlightLayout = ({
 
   const hasSidebarItems = sidebarAllItems.length > 0
   const isMobileScreenShare =
-    isMobileStrip && spotlightItem?.type === "screen" && !isGameActive
+    isMobileStrip &&
+    (spotlightItem?.type === "screen" ||
+      spotlightItem?.type === PRESENTATION_SPOTLIGHT_TYPE) &&
+    !isGameActive
 
-  // Select Presenter PiP participant for mobile screen share:
-  // prefer screen-share presenter (if remote), else active speaker remote,
+  // Select Presenter PiP participant for mobile screen share / presentation:
+  // prefer presenter (if remote), else active speaker remote,
   // else first remote participant; fall back to local only if no remote exists.
   const presenterParticipant = useMemo(() => {
     if (!isMobileScreenShare) return null
     const allVideoParticipants = sidebarParticipants
     const remoteParticipants = allVideoParticipants.filter((p) => !p?.isLocal)
-    const trackParticipant = spotlightItem?.trackRef?.participant
 
-    if (trackParticipant && !trackParticipant.isLocal) {
-      const matched = remoteParticipants.find(
-        (p) => p.identity === trackParticipant.identity,
-      )
-      return matched || trackParticipant
+    if (spotlightItem?.type === PRESENTATION_SPOTLIGHT_TYPE) {
+      const presAccountId = presentationState?.presenterAccountId
+      if (presAccountId != null) {
+        const matchRemote = remoteParticipants.find(
+          (p) =>
+            (p?.accountId != null &&
+              String(p.accountId) === String(presAccountId)) ||
+            String(p?.identity) === String(presAccountId),
+        )
+        if (matchRemote) return matchRemote
+      }
+    } else {
+      const trackParticipant = spotlightItem?.trackRef?.participant
+      if (trackParticipant && !trackParticipant.isLocal) {
+        const matched = remoteParticipants.find(
+          (p) => p.identity === trackParticipant.identity,
+        )
+        return matched || trackParticipant
+      }
     }
 
     const activeSpeakerRemote = remoteParticipants.find(
@@ -356,8 +372,13 @@ const SpotlightLayout = ({
 
     if (remoteParticipants.length > 0) return remoteParticipants[0]
 
-    return trackParticipant || allVideoParticipants[0] || null
-  }, [isMobileScreenShare, sidebarParticipants, spotlightItem])
+    return spotlightItem?.trackRef?.participant || allVideoParticipants[0] || null
+  }, [
+    isMobileScreenShare,
+    sidebarParticipants,
+    spotlightItem,
+    presentationState?.presenterAccountId,
+  ])
 
   // Active speaker text for collapsed corner pill
   const resolvedActiveSpeakerName = useMemo(() => {
@@ -498,6 +519,13 @@ const SpotlightLayout = ({
     handleTileClick(spotlightItem)
   }, [handleTileClick, spotlightItem])
 
+  const sidebarTotalCount = visibleItems.length + (overflowCount > 0 ? 1 : 0)
+  // Keep <= 3 desktop sidebar tiles at natural 16:9 instead of stretching vertically.
+  const useNaturalAspectSidebar = isDesktopSidebar && sidebarTotalCount <= 3
+  const sidebarTileSizeClass = useNaturalAspectSidebar
+    ? "relative h-full w-full xl:h-auto xl:aspect-video min-h-0 min-w-0"
+    : "relative h-full w-full min-h-0 min-w-0"
+
   const renderSidebarItem = (item) => {
     if (item.type === GAME_SPOTLIGHT_TYPE) {
       return (
@@ -508,7 +536,7 @@ const SpotlightLayout = ({
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
           transition={tileTransition}
-          className="relative h-full w-full min-h-0 min-w-0"
+          className={sidebarTileSizeClass}
         >
           <GameTile isMain={false} onClick={handleGameTileClick} />
         </Motion.div>
@@ -524,7 +552,7 @@ const SpotlightLayout = ({
           animate={{ opacity: 1, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
           transition={tileTransition}
-          className="relative h-full w-full min-h-0 min-w-0"
+          className={sidebarTileSizeClass}
         >
           <ScreenShareTile
             trackRef={item.data}
@@ -549,7 +577,7 @@ const SpotlightLayout = ({
         animate={{ opacity: 1, scale: 1 }}
         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
         transition={tileTransition}
-        className="relative h-full w-full min-h-0 min-w-0"
+        className={sidebarTileSizeClass}
       >
         <VideoTile
           participant={item.data}
@@ -792,7 +820,11 @@ const SpotlightLayout = ({
             <ChevronDown size={15} className="xl:-rotate-90" />
           </button>
 
-          <div className="flex flex-1 gap-2 min-h-0 min-w-0 flex-row xl:flex-col overflow-hidden">
+          <div
+            className={`flex flex-1 gap-2 min-h-0 min-w-0 flex-row xl:flex-col overflow-hidden ${
+              useNaturalAspectSidebar ? "xl:justify-center" : ""
+            }`}
+          >
             <AnimatePresence initial={false} mode="popLayout">
               {visibleItems.map((item) => renderSidebarItem(item))}
               {overflowCount > 0 && (
@@ -809,7 +841,7 @@ const SpotlightLayout = ({
                       : { opacity: 0, scale: 0.94 }
                   }
                   transition={tileTransition}
-                  className="relative h-full w-full min-h-0 min-w-0 overflow-hidden rounded-xl"
+                  className={`${sidebarTileSizeClass} overflow-hidden rounded-xl`}
                 >
                   <OverflowTile
                     overflowItems={overflowItems}

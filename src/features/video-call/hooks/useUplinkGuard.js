@@ -109,6 +109,11 @@ const restoreEncodingBaseline = (updated, entry) => {
   } else {
     updated.maxFramerate = entry.maxFramerate
   }
+  if (entry.scaleResolutionDownBy === undefined) {
+    delete updated.scaleResolutionDownBy
+  } else {
+    updated.scaleResolutionDownBy = entry.scaleResolutionDownBy
+  }
 }
 
 const snapshotSenderEncodings = (sender) => {
@@ -126,6 +131,7 @@ const snapshotSenderEncodings = (sender) => {
         idx,
         maxBitrate: enc.maxBitrate,
         maxFramerate: enc.maxFramerate,
+        scaleResolutionDownBy: enc.scaleResolutionDownBy,
       }))
     } catch {
       return null
@@ -140,6 +146,7 @@ const applyCameraSenderEncodings = async (
     cameraBaseline,
     cameraEncodingLayer,
     disableUpperCameraLayers,
+    lowestLayerMaxScaleDown,
     guardDisabledRids,
     reEnableRids,
   } = {},
@@ -200,6 +207,23 @@ const applyCameraSenderEncodings = async (
       const baselineEntry = findBaselineEntry(cameraBaseline, enc, idx)
       if (baselineEntry) restoreEncodingBaseline(updated, baselineEntry)
 
+      // WHY (2027-01-02 / effects-double-downscale): When CombinedVideoTransformer
+      // has already capped frames to 640p/480p/320p, keeping scaleResolutionDownBy=4
+      // on the sole active lowest simulcast layer crushes video to ~120x68 / 80x45
+      // at the same bitrate. Clamp it to keep faces sharp without extra bandwidth.
+      if (
+        !isSingleSvc &&
+        disableUpperCameraLayers === true &&
+        idx === 0 &&
+        typeof lowestLayerMaxScaleDown === "number" &&
+        Number.isFinite(lowestLayerMaxScaleDown) &&
+        lowestLayerMaxScaleDown >= 1 &&
+        typeof updated.scaleResolutionDownBy === "number" &&
+        updated.scaleResolutionDownBy > lowestLayerMaxScaleDown
+      ) {
+        updated.scaleResolutionDownBy = lowestLayerMaxScaleDown
+      }
+
       // Ticket 12: restoring the baseline must not clobber the single-SVC
       // congestion bitrate cap applied while upper camera layers are disabled.
       if (
@@ -252,16 +276,28 @@ const applyCameraSenderEncodings = async (
       await sender.setParameters({ ...params, encodings: nextEncodings })
       return true
     } catch {
-      // Some browsers reject live scalabilityMode mutations; retry with
-      // bitrate/active adjustments only while keeping original scalabilityMode.
+      // Some browsers reject live scalabilityMode or scaleResolutionDownBy mutations;
+      // retry with bitrate/active adjustments only while keeping original values.
       const fallbackEncodings = nextEncodings.map((enc, idx) => {
-        const originalMode = params.encodings[idx]?.scalabilityMode
-        if (enc.scalabilityMode === originalMode) return enc
+        const original = params.encodings[idx]
+        const originalMode = original?.scalabilityMode
+        const originalScale = original?.scaleResolutionDownBy
+        if (
+          enc.scalabilityMode === originalMode &&
+          enc.scaleResolutionDownBy === originalScale
+        ) {
+          return enc
+        }
         const copy = { ...enc }
         if (originalMode === undefined) {
           delete copy.scalabilityMode
         } else {
           copy.scalabilityMode = originalMode
+        }
+        if (originalScale === undefined) {
+          delete copy.scaleResolutionDownBy
+        } else {
+          copy.scaleResolutionDownBy = originalScale
         }
         return copy
       })
@@ -547,6 +583,8 @@ export const useUplinkGuard = ({
       hasVideoEffects &&
       (cpuLimitedByStats || segConstrained),
   )
+  const cpuConstrainedRef = useRef(cpuConstrained)
+  cpuConstrainedRef.current = cpuConstrained
   const cpuNotice = Boolean(cpuConstrained && !cpuNoticeDismissed)
 
   useEffect(() => {
@@ -595,11 +633,14 @@ export const useUplinkGuard = ({
         await captureBaselines()
       }
 
+      const hasEffects = Boolean(stateRef.current.hasVideoEffects)
+      const isCpu = Boolean(cpuConstrainedRef.current)
       if (nextTier === 1) {
         const recovering = prevTier >= 2
         if (recovering) setUplinkNotice(false)
         await applyLiveSenderEncodings(room, {
           disableUpperCameraLayers: true,
+          lowestLayerMaxScaleDown: hasEffects ? (isCpu ? 1 : 2) : undefined,
           guardDisabledRids: guardDisabledRidsRef.current,
           cameraBaseline: recovering ? cameraBaselineRef.current : undefined,
           screenShareBaseline: recovering
@@ -611,6 +652,7 @@ export const useUplinkGuard = ({
         setUplinkNotice(true)
         await applyLiveSenderEncodings(room, {
           disableUpperCameraLayers: true,
+          lowestLayerMaxScaleDown: hasEffects ? 1 : undefined,
           guardDisabledRids: guardDisabledRidsRef.current,
           cameraEncoding: { maxBitrate: 120_000, maxFramerate: 12 },
           cameraEncodingLayer: "lowest",
@@ -622,6 +664,7 @@ export const useUplinkGuard = ({
         // Hold lowest camera layer at 180p @ 8fps and NEVER auto-disable camera.
         await applyLiveSenderEncodings(room, {
           disableUpperCameraLayers: true,
+          lowestLayerMaxScaleDown: hasEffects ? 1 : undefined,
           guardDisabledRids: guardDisabledRidsRef.current,
           cameraEncoding: { maxBitrate: 100_000, maxFramerate: 8 },
           cameraEncodingLayer: "lowest",

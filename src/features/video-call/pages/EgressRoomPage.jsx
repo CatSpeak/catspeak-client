@@ -120,6 +120,7 @@ const collectRoomSnapshot = (room) => {
 
     participants.push({
       identity: participant.identity,
+      accountId: meta?.accountId ?? null,
       sid: participant.sid,
       name: participant.name || participant.identity,
       videoTrack: cameraTrack,

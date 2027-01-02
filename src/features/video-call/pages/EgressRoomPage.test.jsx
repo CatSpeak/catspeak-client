@@ -683,4 +683,118 @@ describe("EgressRoomPage", () => {
       /watch together|captions|subtitles|mini.?games/i,
     )
   })
+
+  it("uses Focus layout during presentation: active speaker with cam ON wins PiP, presenter fallback, no empty avatar boxes", async () => {
+    harness.fetchEgressPresentationState.mockResolvedValue({
+      active: true,
+      presentationId: "pres-focus",
+      deckId: 77,
+      presenterAccountId: 101,
+      currentPage: 1,
+      pageCount: 10,
+    })
+    harness.fetchEgressSlideBlobUrl.mockResolvedValue(
+      `blob:${window.location.origin}/slide-focus`,
+    )
+
+    const { container } = await renderEgressPage(
+      buildSearch({
+        url: "wss://livekit2.catspeak.com.vn",
+        token: "lk-token",
+        sessionId: "42",
+        egressAssetToken: "asset-token",
+      }),
+    )
+
+    const room = harness.roomInstances[0]
+    const teacherCam = createMockTrack("TR_CAM_T", "video")
+    const studentCam = createMockTrack("TR_CAM_S", "video")
+
+    const teacher = {
+      identity: "teacher-101",
+      sid: "PA_T",
+      name: "Teacher",
+      metadata: JSON.stringify({ accountId: 101, role: "Host" }),
+      trackPublications: new Map([
+        [
+          "TR_CAM_T",
+          {
+            source: "camera",
+            track: teacherCam,
+            trackSid: "TR_CAM_T",
+            isMuted: false,
+            isSubscribed: true,
+          },
+        ],
+      ]),
+    }
+    const studentCamOff = {
+      identity: "student-off",
+      sid: "PA_OFF",
+      name: "Student Off",
+      metadata: JSON.stringify({ accountId: 202, role: "member" }),
+      trackPublications: new Map(),
+    }
+    const studentCamOn = {
+      identity: "student-on",
+      sid: "PA_ON",
+      name: "Student On",
+      metadata: JSON.stringify({ accountId: 303, role: "member" }),
+      trackPublications: new Map([
+        [
+          "TR_CAM_S",
+          {
+            source: "camera",
+            track: studentCam,
+            trackSid: "TR_CAM_S",
+            isMuted: false,
+            isSubscribed: true,
+          },
+        ],
+      ]),
+    }
+
+    room.remoteParticipants.set(studentCamOff.identity, studentCamOff)
+    room.remoteParticipants.set(teacher.identity, teacher)
+    room.remoteParticipants.set(studentCamOn.identity, studentCamOn)
+    room.activeSpeakers = []
+
+    await act(async () => {
+      room.emit("participantConnected")
+    })
+    await flushMicrotasks()
+
+    // Presenter with cam ON wins when nobody is actively speaking; cam-off student hidden.
+    let pip = container.querySelector('[data-testid="egress-focus-pip"]')
+    expect(pip).not.toBeNull()
+    expect(pip.textContent).toContain("Teacher")
+    expect(container.textContent).not.toContain("Student Off")
+    expect(container.querySelector("button")).toBeNull()
+
+    // Active speaker with cam ON overrides presenter.
+    room.activeSpeakers = [studentCamOn]
+    await act(async () => {
+      room.emit("activeSpeakersChanged")
+    })
+    await flushMicrotasks()
+
+    pip = container.querySelector('[data-testid="egress-focus-pip"]')
+    expect(pip).not.toBeNull()
+    expect(pip.textContent).toContain("Student On")
+
+    // When all cameras are OFF and someone speaks, show only compact speaker pill (no empty box).
+    room.remoteParticipants.clear()
+    room.remoteParticipants.set(studentCamOff.identity, studentCamOff)
+    room.activeSpeakers = [studentCamOff]
+    await act(async () => {
+      room.emit("participantDisconnected")
+    })
+    await flushMicrotasks()
+
+    expect(container.querySelector('[data-testid="egress-focus-pip"]')).toBeNull()
+    const pill = container.querySelector('[data-testid="egress-focus-speaker-pill"]')
+    expect(pill).not.toBeNull()
+    expect(pill.textContent).toContain("Student Off")
+    expect(container.querySelector("button")).toBeNull()
+  })
 })

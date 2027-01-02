@@ -4,7 +4,6 @@ import { MicOff, Monitor, Presentation, User } from "lucide-react"
 import AnnotationCanvas from "@/features/video-call/components/annotation/AnnotationCanvas"
 import { sanitizeSlideImageSrc } from "@/store/api/presentationApi"
 
-const MAX_STRIP_PARTICIPANTS = 5
 const MAX_GRID_PARTICIPANTS = 9
 
 function RemoteVideoTrack({ track, videoRef = null, className = "" }) {
@@ -122,16 +121,52 @@ export default function EgressSpotlightStage({
   const isSpotlight = hasPresentation || hasScreenShare
 
   if (isSpotlight) {
-    const stripParticipants = sortedParticipants.slice(0, MAX_STRIP_PARTICIPANTS)
-    const hiddenCount = Math.max(0, sortedParticipants.length - stripParticipants.length)
+    // Focus layout: maximize slide/screen legibility (100% stage) and render at
+    // most one 16:9 camera-ON PiP (low CPU in livekit-egress, zero vertical crop).
+    const cameraParticipants = sortedParticipants.filter(
+      (p) => Boolean(p?.videoTrack && p?.isCameraEnabled !== false),
+    )
+    const presenterAccountId = hasPresentation
+      ? presentationState?.presenterAccountId
+      : null
+    const screenPresenterIdentity = hasScreenShare
+      ? screenShareTrackRef?.participantIdentity
+      : null
+
+    const isPresenterMatch = (p) => {
+      if (hasPresentation && presenterAccountId != null) {
+        return (
+          (p.accountId != null &&
+            String(p.accountId) === String(presenterAccountId)) ||
+          String(p.identity) === String(presenterAccountId)
+        )
+      }
+      if (hasScreenShare && screenPresenterIdentity != null) {
+        return String(p.identity) === String(screenPresenterIdentity)
+      }
+      return false
+    }
+
+    const focusCameraParticipant =
+      cameraParticipants.find((p) => speakerIdSet.has(p.identity)) ??
+      cameraParticipants.find(isPresenterMatch) ??
+      cameraParticipants[0] ??
+      null
+
+    const activeAudioSpeaker =
+      !focusCameraParticipant &&
+      sortedParticipants.length > 0 &&
+      speakerIdSet.has(sortedParticipants[0].identity)
+        ? sortedParticipants[0]
+        : null
 
     return (
       <div
-        className={`flex h-full w-full gap-3 bg-slate-950 p-3 text-white overflow-hidden ${className}`}
+        className={`relative h-full w-full bg-slate-950 p-2 text-white overflow-hidden ${className}`}
       >
         <div
           ref={stageContainerRef}
-          className="relative flex flex-[4] min-w-0 h-full items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
+          className="relative flex h-full w-full min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
         >
           {hasPresentation ? (
             safePageUrl ? (
@@ -196,21 +231,25 @@ export default function EgressSpotlightStage({
           </div>
         </div>
 
-        {stripParticipants.length > 0 ? (
-          <div className="flex h-full w-[220px] shrink-0 flex-col gap-2 overflow-hidden">
-            {stripParticipants.map((participant) => (
-              <ParticipantTile
-                key={participant.identity}
-                participant={participant}
-                isSpeaking={speakerIdSet.has(participant.identity)}
-                compact
-              />
-            ))}
-            {hiddenCount > 0 ? (
-              <div className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-center text-xs text-slate-400">
-                +{hiddenCount} more
-              </div>
-            ) : null}
+        {focusCameraParticipant ? (
+          <div
+            data-testid="egress-focus-pip"
+            className="pointer-events-none absolute bottom-3 right-3 z-20 w-[224px] aspect-video overflow-hidden rounded-xl shadow-2xl"
+          >
+            <ParticipantTile
+              participant={focusCameraParticipant}
+              isSpeaking={speakerIdSet.has(focusCameraParticipant.identity)}
+            />
+          </div>
+        ) : activeAudioSpeaker ? (
+          <div
+            data-testid="egress-focus-speaker-pill"
+            className="pointer-events-none absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-full border border-emerald-400/40 bg-slate-950/85 px-3 py-1.5 text-xs font-medium text-white shadow-xl"
+          >
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="max-w-[180px] truncate">
+              {activeAudioSpeaker.name || activeAudioSpeaker.identity}
+            </span>
           </div>
         ) : null}
       </div>
