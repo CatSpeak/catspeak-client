@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 import { Navigate } from "react-router-dom"
 import routesConfig, { workspaceRoomsLangLoader } from "./routesConfig"
 import { AuthGuard, RoleGuard } from "@/shared/components"
+import { MainLayout } from "@layouts"
+import LanguageLayout from "./LanguageLayout"
 import { AuthRedirectRoute, LazyRoute } from "./RouteShells"
 import WorkspaceGuestGate from "@/features/navigation/components/WorkspaceGuestGate"
 
@@ -161,5 +163,33 @@ describe("ISS-22/ISS-45/ISS-61: routesConfig structure", () => {
     for (const lang of ["xx", "fr", "vn", "VI", ""]) {
       expect(workspaceRoomsLangLoader({ params: { lang } })).toBeNull()
     }
+  })
+
+  it("registers /egress/room directly outside MainLayout, LanguageLayout, and AuthGuard", () => {
+    const matches = findByPath("/egress/room")
+    expect(matches).toHaveLength(1)
+
+    const [egressRoute] = matches
+    expect(routesConfig[0].children).toContain(egressRoute)
+    expect(egressRoute.element.type).toBe(LazyRoute)
+
+    const hasForbiddenWrapper = (nodes, target, wrapped = false) => {
+      for (const node of nodes || []) {
+        const elementType = node.element?.type
+        const nextWrapped =
+          wrapped ||
+          elementType === MainLayout ||
+          elementType === LanguageLayout ||
+          elementType === AuthGuard
+        if (node === target) return nextWrapped
+        if (node.children) {
+          const found = hasForbiddenWrapper(node.children, target, nextWrapped)
+          if (found !== null) return found
+        }
+      }
+      return null
+    }
+
+    expect(hasForbiddenWrapper(routesConfig, egressRoute)).toBe(false)
   })
 })

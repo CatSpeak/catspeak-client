@@ -20,6 +20,9 @@ import GlobalErrorBoundary from "@/shared/components/GlobalErrorBoundary"
 import WebViewGuard from "@/shared/components/WebViewGuard"
 
 const ServerDownScreen = lazy(() => import("@/shared/components/ServerDownScreen"))
+const EgressRoomPage = lazy(
+  () => import("@/features/video-call/pages/EgressRoomPage"),
+)
 const PiPWidget = lazy(() => import("@/features/video-call/components/pip/PiPWidget"))
 const GlobalTaskProgressWidget = lazy(
   () => import("@/shared/components/ui/progress/GlobalTaskProgressWidget"),
@@ -79,6 +82,17 @@ function ActiveCallPiPMount() {
 }
 
 function App() {
+  if (
+    typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/+$/, "") === "/egress/room"
+  ) {
+    return (
+      <Suspense fallback={<div className="h-screen w-screen bg-slate-950" />}>
+        <EgressRoomPage />
+      </Suspense>
+    )
+  }
+
   return (
     <Provider store={store}>
       <AuthVisibilitySync />

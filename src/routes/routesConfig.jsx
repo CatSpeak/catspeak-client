@@ -22,6 +22,9 @@ const VideoCallRoom = lazy(
 const DesktopAuthHandoffPage = lazy(
   () => import("@/features/video-call/pages/DesktopAuthHandoffPage"),
 )
+const EgressRoomPage = lazy(
+  () => import("@/features/video-call/pages/EgressRoomPage"),
+)
 const RoomLauncherGate = lazy(
   () => import("@/features/video-call/components/RoomLauncherGate"),
 )
@@ -494,6 +497,15 @@ const routesConfig = [
         element: (
           <LazyRoute>
             <DesktopAuthHandoffPage />
+          </LazyRoute>
+        ),
+      },
+      // Headless LiveKit Egress web template (outside MainLayout/LanguageLayout/AuthGuard).
+      {
+        path: "/egress/room",
+        element: (
+          <LazyRoute>
+            <EgressRoomPage />
           </LazyRoute>
         ),
       },
