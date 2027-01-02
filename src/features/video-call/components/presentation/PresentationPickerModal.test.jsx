@@ -211,4 +211,65 @@ describe("PresentationPickerModal", () => {
       }),
     )
   })
+
+  it("treats numeric deckStatus=2 (Ready) as cached and deckStatus=1 (Processing) as not cached", async () => {
+    harness.personalQuery = {
+      data: {
+        items: [
+          {
+            materialId: 21,
+            title: "Ready Deck",
+            deckId: 101,
+            deckStatus: 2,
+            pageCount: 5,
+            fileSizeBytes: 1024 * 1024,
+          },
+          {
+            materialId: 22,
+            title: "Processing Deck",
+            deckId: 102,
+            deckStatus: 1,
+            pageCount: 0,
+            fileSizeBytes: 1024 * 1024,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: () => {},
+    }
+    const { container, props } = await mountModal({
+      isTeacher: true,
+      isClassRoom: false,
+    })
+
+    const rows = Array.from(container.querySelectorAll("li"))
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain("Ready")
+    expect(rows[1].textContent).not.toContain("Ready")
+
+    await act(async () => {
+      rows[0].querySelector("button").click()
+    })
+    expect(props.onSelectMaterial).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        materialId: 21,
+        deckId: 101,
+        deckReady: true,
+        deckStatus: 2,
+      }),
+    )
+
+    await act(async () => {
+      rows[1].querySelector("button").click()
+    })
+    expect(props.onSelectMaterial).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        materialId: 22,
+        deckId: null,
+        deckReady: false,
+        deckStatus: 1,
+      }),
+    )
+  })
 })

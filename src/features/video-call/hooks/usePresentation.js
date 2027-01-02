@@ -3,6 +3,7 @@ import { RoomEvent } from "livekit-client"
 import { toast } from "react-hot-toast"
 import {
   PRESENTATION_ALLOWED_EXTENSIONS,
+  PRESENTATION_DECK_STATUS,
   PRESENTATION_MAX_FILE_BYTES,
   PRESENTATION_SOURCE_TYPE,
   extractPresentationErrorCode,
@@ -23,6 +24,7 @@ import {
   encodePresentationSyncPacket,
 } from "@/features/video-call/utils/presentationSyncProtocol"
 import { CO_HOST_PERMISSIONS, hasCoHostPermission, isCoHostUser } from "@/features/co-host/constants"
+import { isSpeakingTimeBalanceSupported } from "@/features/video-call/utils/roomTypeHelpers"
 
 export const MAX_CACHED_PAGE_BLOBS = 12
 export const PREFETCH_DEFAULT = 2
@@ -34,13 +36,24 @@ const isAiParticipant = (p) =>
   Boolean(p && (String(p.identity || "").startsWith(AI_PARTICIPANT_PREFIX) || p.kind === AI_PARTICIPANT_KIND))
 
 const hasTeacherRole = (user) => {
-  const single = String(user?.role ?? user?.roleName ?? user?.userType ?? "").toLowerCase()
+  if (!user) return false
+  if (user.isTeacher === true || user.isTeacherAccount === true) return true
+  if (String(user.accountType ?? "").toLowerCase() === "teacher") return true
+  const single = String(user.role ?? user.roleName ?? user.userType ?? "").toLowerCase()
   if (single === "teacher" || single === "instructor") return true
-  return Array.isArray(user?.roles) && user.roles.some((r) => ["teacher", "instructor"].includes(String(r || "").toLowerCase()))
+  return Array.isArray(user.roles) && user.roles.some((r) => ["teacher", "instructor"].includes(String(r || "").toLowerCase()))
 }
 
 const hasExplicitRole = (user) =>
-  Boolean(user?.role != null || user?.roleName != null || user?.userType != null || Array.isArray(user?.roles))
+  Boolean(
+    user?.isTeacher != null ||
+      user?.isTeacherAccount != null ||
+      user?.accountType != null ||
+      user?.role != null ||
+      user?.roleName != null ||
+      user?.userType != null ||
+      Array.isArray(user?.roles),
+  )
 
 const hasAllowedExtension = (name) =>
   PRESENTATION_ALLOWED_EXTENSIONS.some((ext) => String(name || "").toLowerCase().endsWith(ext))
@@ -117,8 +130,17 @@ export const usePresentation = ({
   const [ensureClassMaterialDeck] = useEnsureClassMaterialDeckMutation()
   const [ensurePersonalMaterialDeck] = useEnsurePersonalMaterialDeckMutation()
 
-  const isClassRoom = String(roomData?.roomType ?? "").toLowerCase() === "class"
-  const classId = roomData?.classId ?? roomData?.class?.id ?? null
+  const isClassRoom =
+    isSpeakingTimeBalanceSupported(roomData) ||
+    roomData?.roomType === 3 ||
+    String(roomData?.roomType ?? "").toLowerCase() === "class"
+  const rawClassId =
+    roomData?.classId ??
+    roomData?.class?.id ??
+    (typeof roomData?.id === "string" && roomData.id.startsWith("class-")
+      ? roomData.id.slice("class-".length)
+      : null)
+  const classId = rawClassId != null && String(rawClassId).trim() !== "" ? rawClassId : null
   const accountId = user?.accountId ?? user?.id ?? null
   const isTeacher = hasTeacherRole(user) || (!hasExplicitRole(user) && Boolean(isClassRoom && isHost))
   const isCoHost = Boolean(
@@ -392,7 +414,10 @@ export const usePresentation = ({
     if (!sessionId || !canStartPresentation || !materialId) return false
     setUploadError(null)
     const isDeckReady = Boolean(
-      deckId && (deckReady === true || deckStatus === 1 || deckStatus === "Ready"),
+      deckId &&
+        (deckReady === true ||
+          deckStatus === PRESENTATION_DECK_STATUS.READY ||
+          deckStatus === "Ready"),
     )
     let resolvedDeckId = isDeckReady ? deckId : null
     try {

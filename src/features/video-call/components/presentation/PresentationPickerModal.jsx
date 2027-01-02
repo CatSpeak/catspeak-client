@@ -13,6 +13,7 @@ import {
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   PRESENTATION_ALLOWED_EXTENSIONS,
+  PRESENTATION_DECK_STATUS,
   PRESENTATION_MAX_FILE_BYTES,
   PRESENTATION_SOURCE_TYPE,
   extractPresentationErrorCode,
@@ -144,7 +145,7 @@ const MaterialListPanel = ({
         const sizeLabel = formatFileSizeMb(item?.fileSizeBytes ?? item?.fileSize)
         const isCached = Boolean(
           rawDeckId &&
-            (item?.deckStatus === 1 ||
+            (item?.deckStatus === PRESENTATION_DECK_STATUS.READY ||
               item?.deckStatus === "Ready" ||
               item?.isDeckReady === true),
         )
@@ -188,7 +189,17 @@ const MaterialListPanel = ({
             <button
               type="button"
               disabled={isBusy}
-              onClick={() => onSelect({ sourceType, materialId, deckId, deckReady: isCached, title, pageCount })}
+              onClick={() =>
+                onSelect({
+                  sourceType,
+                  materialId,
+                  deckId,
+                  deckReady: isCached,
+                  deckStatus: item?.deckStatus ?? null,
+                  title,
+                  pageCount,
+                })
+              }
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-cath-red-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cath-red-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-red-600 dark:hover:bg-red-500"
             >
               {isPreparingItem ? (

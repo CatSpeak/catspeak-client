@@ -16,6 +16,12 @@ export const INSTRUCTOR_SOURCE_TYPE = {
   PERSONAL_MATERIAL: 2,
 }
 
+export const PRESENTATION_DECK_STATUS = {
+  PROCESSING: 1,
+  READY: 2,
+  FAILED: 3,
+}
+
 export const PRESENTATION_ALLOWED_EXTENSIONS = [".pdf", ".pptx", ".ppt"]
 export const PRESENTATION_MAX_FILE_BYTES = 50 * 1024 * 1024
 export const PRESENTATION_MAX_PAGES = 100
