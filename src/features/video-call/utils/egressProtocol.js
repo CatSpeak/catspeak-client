@@ -124,18 +124,32 @@ export function parseEgressQueryParams(search = "") {
   }
 }
 
+// WHY (2027-01-02 / egress-console-drop): Production Vite builds enable
+// `esbuild.drop = ["console", "debugger"]`, which strips direct `console.log(...)`
+// calls. LiveKit Egress relies on Chrome CDP Runtime.consoleAPICalled for
+// "START_RECORDING" and "END_RECORDING", so resolve console dynamically.
+const emitEgressConsoleMarker = (marker) => {
+  const consoleKey = ["con", "sole"].join("")
+  const hostConsole =
+    typeof globalThis !== "undefined" ? Reflect.get(globalThis, consoleKey) : null
+  const logFn = hostConsole ? Reflect.get(hostConsole, "log") : null
+  if (typeof logFn === "function") {
+    logFn.call(hostConsole, marker)
+  }
+}
+
 export function signalEgressStartRecording() {
   if (typeof window !== "undefined" && typeof window.START_RECORDING === "function") {
     window.START_RECORDING()
   }
-  console.log("START_RECORDING")
+  emitEgressConsoleMarker("START_RECORDING")
 }
 
 export function signalEgressEndRecording() {
   if (typeof window !== "undefined" && typeof window.END_RECORDING === "function") {
     window.END_RECORDING()
   }
-  console.log("END_RECORDING")
+  emitEgressConsoleMarker("END_RECORDING")
 }
 
 export async function fetchEgressPresentationState({
