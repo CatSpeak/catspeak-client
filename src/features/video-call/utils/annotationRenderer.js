@@ -298,6 +298,7 @@ export const renderDynamicAnnotationLayer = (
     height = 0,
     now = Date.now(),
     showAuthorPills = true,
+    localAuthorId = null,
   } = {},
 ) => {
   if (!ctx || width <= 0 || height <= 0) return
@@ -306,15 +307,37 @@ export const renderDynamicAnnotationLayer = (
   lasers.forEach((laser) => drawLaser(ctx, laser, { width, height }, now))
 
   if (!showAuthorPills) return
+  const hiddenAuthorId =
+    localAuthorId != null && String(localAuthorId).trim() !== ""
+      ? String(localAuthorId)
+      : null
+  const latestByAuthor = new Map()
   const all = [...items, ...liveStrokes]
   for (const item of all) {
-    if (!item?.createdAt) continue
+    if (!item?.createdAt || !item?.authorName) continue
     const age = now - item.createdAt
     if (age < 0 || age > AUTHOR_PILL_MS) continue
+    if (
+      hiddenAuthorId !== null &&
+      item.authorId != null &&
+      String(item.authorId) === hiddenAuthorId
+    ) {
+      continue
+    }
     const anchor = itemAnchor(item)
     if (!anchor) continue
+    const authorKey =
+      item.authorId != null && String(item.authorId).trim() !== ""
+        ? `id:${String(item.authorId)}`
+        : `name:${String(item.authorName)}`
+    const prev = latestByAuthor.get(authorKey)
+    if (!prev || item.createdAt >= prev.item.createdAt) {
+      latestByAuthor.set(authorKey, { item, anchor })
+    }
+  }
+  for (const { item, anchor } of latestByAuthor.values()) {
     const point = normalizedToCanvas(anchor[0], anchor[1], width, height)
-    const remaining = AUTHOR_PILL_MS - age
+    const remaining = AUTHOR_PILL_MS - (now - item.createdAt)
     const alpha =
       remaining < AUTHOR_PILL_FADE_MS ? remaining / AUTHOR_PILL_FADE_MS : 1
     const maxX = Math.max(4, width - 140)
@@ -342,6 +365,7 @@ export const renderAnnotationFrame = (
     height = 0,
     now = Date.now(),
     showAuthorPills = true,
+    localAuthorId = null,
   } = {},
 ) => {
   if (!ctx || width <= 0 || height <= 0) return
@@ -355,5 +379,6 @@ export const renderAnnotationFrame = (
     height,
     now,
     showAuthorPills,
+    localAuthorId,
   })
 }

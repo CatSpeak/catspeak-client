@@ -139,6 +139,7 @@ const AnnotationCanvas = ({
   color = "#ef4444",
   width = 4,
   showAuthorPills = true,
+  localAuthorId = null,
   onStrokeStart,
   onStrokePoint,
   onStrokeEnd,
@@ -265,12 +266,23 @@ const AnnotationCanvas = ({
         height: rect.height,
         now,
         showAuthorPills,
+        localAuthorId,
       })
 
-      const latestPill = [...items, ...live].reduce(
-        (value, item) => Math.max(value, item?.createdAt ?? 0),
-        0,
-      )
+      const hiddenAuthorId =
+        localAuthorId != null && String(localAuthorId).trim() !== ""
+          ? String(localAuthorId)
+          : null
+      const latestPill = [...items, ...live].reduce((value, item) => {
+        if (
+          hiddenAuthorId !== null &&
+          item?.authorId != null &&
+          String(item.authorId) === hiddenAuthorId
+        ) {
+          return value
+        }
+        return Math.max(value, item?.createdAt ?? 0)
+      }, 0)
       const latestLaser = lasers.reduce((value, laser) => {
         const trail = Array.isArray(laser?.trail) ? laser.trail : []
         const last = trail[trail.length - 1]
@@ -306,6 +318,7 @@ const AnnotationCanvas = ({
     rect.height,
     dpr,
     showAuthorPills,
+    localAuthorId,
   ])
 
   const pointFromEvent = (event) => {

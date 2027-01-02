@@ -322,6 +322,7 @@ const PresentationStageTile = ({
               tool={annotationTool}
               color={annotationColor}
               width={annotationWidth}
+              localAuthorId={accountId}
               onStrokeStart={annotation.beginStroke}
               onStrokePoint={annotation.extendStroke}
               onStrokeEnd={annotation.endStroke}

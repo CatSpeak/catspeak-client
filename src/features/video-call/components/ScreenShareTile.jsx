@@ -512,6 +512,7 @@ const ScreenShareTile = ({
           tool={annotationTool}
           color={annotationColor}
           width={annotationWidth}
+          localAuthorId={user?.accountId ?? user?.id ?? null}
           onStrokeStart={annotation.beginStroke}
           onStrokePoint={annotation.extendStroke}
           onStrokeEnd={annotation.endStroke}

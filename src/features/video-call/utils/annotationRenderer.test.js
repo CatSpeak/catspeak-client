@@ -250,4 +250,82 @@ describe("renderDynamicAnnotationLayer", () => {
     })
     expect(stale.calls.filter((call) => call.op === "fillText")).toHaveLength(0)
   })
+
+  test("renders only one pill per author at the latest item (live overrides committed on tie)", () => {
+    const ctx = createFakeContext()
+    const earlier = {
+      ...strokeItem(),
+      id: "s1",
+      authorId: "42",
+      authorName: "Cat Speak",
+      createdAt: 1000,
+      pts: [[0.1, 0.1], [0.2, 0.2]],
+    }
+    const newer = {
+      ...strokeItem(),
+      id: "s2",
+      authorId: "42",
+      authorName: "Cat Speak",
+      createdAt: 1500,
+      pts: [[0.3, 0.3], [0.5, 0.4]],
+    }
+    const liveSameTs = {
+      ...strokeItem(),
+      id: "s3",
+      authorId: "42",
+      authorName: "Cat Speak",
+      createdAt: 1500,
+      pts: [[0.6, 0.6], [0.7, 0.5]],
+    }
+    const otherAuthor = {
+      ...strokeItem(),
+      id: "s4",
+      authorId: "99",
+      authorName: "Minh",
+      createdAt: 1200,
+      pts: [[0.2, 0.7], [0.4, 0.8]],
+    }
+
+    renderDynamicAnnotationLayer(ctx, {
+      items: [earlier, newer, otherAuthor],
+      liveStrokes: [liveSameTs],
+      width: 1000,
+      height: 1000,
+      now: 1600,
+    })
+
+    const pills = ctx.calls.filter((call) => call.op === "fillText")
+    expect(pills.map((p) => p.text)).toEqual(["Cat Speak", "Minh"])
+    // Cat Speak pill follows liveSameTs endpoint (0.7 * 1000 + 10 + 16 = 726)
+    expect(pills[0].x).toBe(726)
+  })
+
+  test("hides pills matching localAuthorId while keeping other authors visible", () => {
+    const ctx = createFakeContext()
+    const mine = {
+      ...strokeItem(),
+      id: "mine",
+      authorId: "474",
+      authorName: "Cat Speak",
+      createdAt: 1000,
+    }
+    const other = {
+      ...strokeItem(),
+      id: "other",
+      authorId: "39",
+      authorName: "Dat",
+      createdAt: 1100,
+    }
+
+    renderDynamicAnnotationLayer(ctx, {
+      items: [mine, other],
+      width: 1280,
+      height: 720,
+      now: 1200,
+      localAuthorId: 474,
+    })
+
+    const pills = ctx.calls.filter((call) => call.op === "fillText")
+    expect(pills.map((p) => p.text)).toEqual(["Dat"])
+  })
 })
