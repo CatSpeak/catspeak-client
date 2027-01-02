@@ -3,31 +3,68 @@ import { createPortal } from "react-dom"
 import { BarChart3, X } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import { PillButton } from "@/shared/components/ui/buttons"
-import { useGetConversationMembersQuery } from "@/store/api/social/conversationsApi"
+import {
+  useGetConversationMembersQuery,
+  useGetPollVotersQuery,
+  useLazyGetPollVotersQuery,
+} from "@/store/api/social/conversationsApi"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
 
+const PAGE_SIZE = 30
+
+const getOptionVoteCount = (opt) => {
+  if (Number.isFinite(opt?.voteCount)) return opt.voteCount
+  return Array.isArray(opt?.voterIds) ? opt.voterIds.length : 0
+}
+
 /**
  * PollDetailsModal — Shows who voted for each option (avatar + display name),
- * matching Zalo's "Chi tiết bình chọn" dialog.
+ * backed by paginated social."ChatPollVotes" for large group chats.
  */
 const PollDetailsModal = ({
   open,
   onClose,
   conversationId,
+  messageId = null,
   poll,
   initialOptionId = "all",
 }) => {
   const { t } = useLanguage()
   const [selectedTab, setSelectedTab] = useState(initialOptionId)
+  const [extraByTab, setExtraByTab] = useState({})
+  const [pageStateByTab, setPageStateByTab] = useState({})
   const [prevOpen, setPrevOpen] = useState(open)
 
   if (open && !prevOpen) {
     setPrevOpen(true)
     setSelectedTab(initialOptionId)
+    setExtraByTab({})
+    setPageStateByTab({})
   } else if (!open && prevOpen) {
     setPrevOpen(false)
   }
+
+  const canQueryApi = Boolean(open && conversationId && messageId)
+  const tabKey = String(selectedTab || "all")
+
+  const {
+    data: firstPage,
+    isFetching: isFetchingFirstPage,
+    isSuccess: isFirstPageSuccess,
+  } = useGetPollVotersQuery(
+    {
+      conversationId,
+      messageId,
+      optionId: tabKey,
+      offset: 0,
+      limit: PAGE_SIZE,
+    },
+    { skip: !canQueryApi },
+  )
+
+  const [fetchMoreVoters, { isFetching: isFetchingMore }] =
+    useLazyGetPollVotersQuery()
 
   const { data: rawMembers = [] } = useGetConversationMembersQuery(
     conversationId,
@@ -56,15 +93,95 @@ const PollDetailsModal = ({
     return map
   }, [rawMembers])
 
+  const rawOptions = poll?.options
   const options = useMemo(
-    () => (Array.isArray(poll?.options) ? poll.options : []),
-    [poll],
+    () => (Array.isArray(rawOptions) ? rawOptions : []),
+    [rawOptions],
   )
 
   const visibleOptions = useMemo(() => {
     if (selectedTab === "all") return options
     return options.filter((o) => String(o.id) === String(selectedTab))
   }, [options, selectedTab])
+
+  const firstPageItems = firstPage?.items
+  const extraItemsForTab = extraByTab[tabKey]
+
+  const mergedApiItems = useMemo(() => {
+    const base = Array.isArray(firstPageItems) ? firstPageItems : []
+    const extra = Array.isArray(extraItemsForTab) ? extraItemsForTab : []
+    const seen = new Set()
+    const combined = []
+    for (const item of [...base, ...extra]) {
+      const key = `${item.optionId}:${item.accountId}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      combined.push(item)
+    }
+    return combined
+  }, [firstPageItems, extraItemsForTab])
+
+  const apiVotersByOption = useMemo(() => {
+    const grouped = new Map()
+    for (const item of mergedApiItems) {
+      const optKey = String(item.optionId || "")
+      if (!grouped.has(optKey)) grouped.set(optKey, [])
+      const accountId = Number(item.accountId)
+      const fallbackMember = membersById.get(accountId)
+      grouped.get(optKey).push({
+        id: accountId,
+        name:
+          item.fullName ||
+          item.username ||
+          fallbackMember?.name ||
+          `User #${accountId}`,
+        avatar: item.avatarImageUrl || fallbackMember?.avatar || null,
+      })
+    }
+    return grouped
+  }, [mergedApiItems, membersById])
+
+  const currentTabState = pageStateByTab[tabKey]
+  const hasMore =
+    currentTabState != null
+      ? Boolean(currentTabState.hasMore)
+      : Boolean(firstPage?.hasMore)
+
+  const handleLoadMore = async () => {
+    if (!canQueryApi || isFetchingMore || !hasMore) return
+    const nextOffset =
+      currentTabState?.nextOffset ??
+      (Array.isArray(firstPageItems) ? firstPageItems.length : PAGE_SIZE)
+
+    try {
+      const res = await fetchMoreVoters({
+        conversationId,
+        messageId,
+        optionId: tabKey,
+        offset: nextOffset,
+        limit: PAGE_SIZE,
+      }).unwrap()
+
+      const incoming = Array.isArray(res?.items) ? res.items : []
+      setExtraByTab((prev) => ({
+        ...prev,
+        [tabKey]: [...(prev[tabKey] || []), ...incoming],
+      }))
+      setPageStateByTab((prev) => ({
+        ...prev,
+        [tabKey]: {
+          nextOffset: nextOffset + incoming.length,
+          hasMore: Boolean(res?.hasMore),
+        },
+      }))
+    } catch {
+      // Best-effort pagination; existing loaded voters remain visible
+    }
+  }
+
+  const handleSelectTab = (nextTab) => {
+    setSelectedTab(nextTab)
+  }
 
   if (!open) return null
 
@@ -101,7 +218,7 @@ const PollDetailsModal = ({
           <div className="flex items-center gap-1.5 px-5 pt-3 pb-1 overflow-x-auto shrink-0">
             <button
               type="button"
-              onClick={() => setSelectedTab("all")}
+              onClick={() => handleSelectTab("all")}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 selectedTab === "all"
                   ? "bg-[#990011] text-white"
@@ -111,13 +228,13 @@ const PollDetailsModal = ({
               {t?.chat?.all || "Tất cả"}
             </button>
             {options.map((opt) => {
-              const count = Array.isArray(opt.voterIds) ? opt.voterIds.length : 0
+              const count = getOptionVoteCount(opt)
               const active = String(selectedTab) === String(opt.id)
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setSelectedTab(opt.id)}
+                  onClick={() => handleSelectTab(opt.id)}
                   className={`shrink-0 max-w-[160px] truncate rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? "bg-[#990011] text-white"
@@ -134,35 +251,48 @@ const PollDetailsModal = ({
         {/* Option groups with voters */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           {visibleOptions.map((opt) => {
-            const voterIds = Array.isArray(opt.voterIds)
+            const totalForOption = getOptionVoteCount(opt)
+            const apiList = apiVotersByOption.get(String(opt.id))
+            const fallbackVoterIds = Array.isArray(opt.voterIds)
               ? opt.voterIds.map(Number).filter((id) => Number.isFinite(id) && id > 0)
               : []
+
+            const voters =
+              canQueryApi && isFirstPageSuccess
+                ? apiList || []
+                : fallbackVoterIds.map(
+                    (voterId) =>
+                      membersById.get(voterId) || {
+                        id: voterId,
+                        name: `User #${voterId}`,
+                        avatar: null,
+                      },
+                  )
 
             return (
               <section key={opt.id} className="space-y-2.5">
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {opt.text}{" "}
                   <span className="text-gray-500 dark:text-neutral-400 font-medium">
-                    ({voterIds.length})
+                    ({totalForOption})
                   </span>
                 </h4>
 
-                {voterIds.length === 0 ? (
+                {isFetchingFirstPage && voters.length === 0 && totalForOption > 0 ? (
+                  <p className="text-xs text-gray-400 dark:text-neutral-500">
+                    {t?.chat?.poll?.loadingVoters || "Đang tải..."}
+                  </p>
+                ) : voters.length === 0 ? (
                   <p className="text-xs text-gray-400 dark:text-neutral-500 italic">
                     {t?.chat?.poll?.noVotersYet || "Chưa có ai bình chọn"}
                   </p>
                 ) : (
                   <ul className="space-y-2">
-                    {voterIds.map((voterId) => {
-                      const info = membersById.get(voterId) || {
-                        id: voterId,
-                        name: `User #${voterId}`,
-                        avatar: null,
-                      }
+                    {voters.map((info) => {
                       const theme = getParticipantTheme(info.id || info.name)
                       return (
                         <li
-                          key={voterId}
+                          key={`${opt.id}-${info.id}`}
                           className="flex items-center gap-3 py-1"
                         >
                           <Avatar
@@ -183,6 +313,21 @@ const PollDetailsModal = ({
               </section>
             )
           })}
+
+          {canQueryApi && hasMore && (
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                disabled={isFetchingMore}
+                onClick={handleLoadMore}
+                className="rounded-lg border border-gray-200 dark:border-[#3F3F3F] px-4 py-1.5 text-xs font-semibold text-[#990011] dark:text-red-400 hover:bg-gray-50 dark:hover:bg-[#2C2C2C] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isFetchingMore
+                  ? t?.chat?.poll?.loadingVoters || "Đang tải..."
+                  : t?.chat?.poll?.loadMoreVoters || "Xem thêm người bình chọn"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Footer */}

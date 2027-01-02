@@ -97,12 +97,29 @@ const ConversationItem = ({
       typeVal === 9 ||
       (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"poll"'))
 
-    const isReminderMessage =
-      typeStr === "reminder" ||
-      typeVal === 10 ||
-      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminder"'))
+    const isReminderDueMessage =
+      typeStr === "reminderdue" ||
+      typeStr === "reminder_due" ||
+      typeVal === 11 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminderdue"'))
 
-    if (isSystemMessage) {
+    const isReminderMessage =
+      !isReminderDueMessage &&
+      (typeStr === "reminder" ||
+        typeVal === 10 ||
+        (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminder"')))
+
+    if (isReminderDueMessage) {
+      let title = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+      const localized = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+      preview = title ? `${localized}: ${title}` : localized
+    } else if (isSystemMessage) {
       const duePrefix = "Đã đến giờ nhắc hẹn:"
       if (rawMsg.startsWith(duePrefix)) {
         const body = rawMsg.slice(duePrefix.length).trim()

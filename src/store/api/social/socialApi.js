@@ -67,6 +67,7 @@ export const socialApi = createApi({
     "MyStories",
     "GroupInviteLink",
     "PinnedMessages",
+    "PollVoters",
   ],
   endpoints: () => ({}),
 })

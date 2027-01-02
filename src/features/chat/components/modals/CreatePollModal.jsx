@@ -14,7 +14,11 @@ const buildInitialOptions = (initialPoll) => {
     return initialPoll.options.map((o) => ({
       id: o.id || null,
       text: o.text || "",
-      voterCount: Array.isArray(o.voterIds) ? o.voterIds.length : 0,
+      voterCount: Number.isFinite(o.voteCount)
+        ? o.voteCount
+        : Array.isArray(o.voterIds)
+          ? o.voterIds.length
+          : 0,
     }))
   }
   return [

@@ -233,6 +233,8 @@ export default {
       closeFailed: "投票の終了に失敗しました",
       detailsTitle: "投票の詳細",
       noVotersYet: "まだ投票はありません",
+      loadMoreVoters: "さらに表示",
+      loadingVoters: "読み込み中...",
       duplicateOptions: "投票の選択肢は重複できません。",
     },
     reminder: {
@@ -241,7 +243,7 @@ export default {
       editTitle: "リマインダーを編集",
       editAction: "編集",
       titleLabel: "内容",
-      titlePlaceholder: "例：第3週スピーキング課題を提出",
+      titlePlaceholder: "リマインダーの内容を入力...",
       timeLabel: "日時",
       noteLabel: "メモ（任意）",
       notePlaceholder: "詳細を入力...",

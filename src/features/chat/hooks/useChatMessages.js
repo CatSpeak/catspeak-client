@@ -515,6 +515,13 @@ export default function useChatMessages(selectedId) {
     )
   }, [])
 
+  const removeMessageLocal = useCallback((messageId) => {
+    if (messageId == null) return
+    setAccumulatedMessages((prev) =>
+      prev.filter((m) => Number(m.messageId ?? m.id) !== Number(messageId)),
+    )
+  }, [])
+
   // Map messages to consistent view models using pure transformer
   const activeMessages = useMemo(() => {
     const validAccumulated = accumulatedMessages.filter(
@@ -574,5 +581,6 @@ export default function useChatMessages(selectedId) {
     failOptimisticMessage,
     retryOptimisticMessageMarkSending,
     removeOptimisticMessage,
+    removeMessageLocal,
   }
 }

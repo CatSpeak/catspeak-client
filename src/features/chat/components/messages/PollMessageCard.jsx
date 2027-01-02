@@ -9,6 +9,11 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import CreatePollModal from "../modals/CreatePollModal"
 import PollDetailsModal from "../modals/PollDetailsModal"
 
+const getOptionVoteCount = (opt) => {
+  if (Number.isFinite(opt?.voteCount)) return opt.voteCount
+  return Array.isArray(opt?.voterIds) ? opt.voterIds.length : 0
+}
+
 /**
  * PollMessageCard — Clear, high-contrast Zalo-style group poll card.
  */
@@ -22,6 +27,7 @@ const PollMessageCard = ({
   const { t } = useLanguage()
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [detailsOptionId, setDetailsOptionId] = useState(null)
+  const [myVotedOptionIds, setMyVotedOptionIds] = useState(null)
   const [votePoll, { isLoading: isVoting }] = useVotePollMutation()
   const [closePoll, { isLoading: isClosing }] = useClosePollMutation()
 
@@ -37,17 +43,14 @@ const PollMessageCard = ({
     isOwn ||
     (Number.isFinite(myId) && myId > 0 && Number(poll?.createdById) === myId)
 
+  const rawTotalVoters = poll?.totalVoters
   const totalVotes = useMemo(
-    () =>
-      options.reduce(
-        (sum, opt) =>
-          sum + (Array.isArray(opt.voterIds) ? opt.voterIds.length : 0),
-        0,
-      ),
+    () => options.reduce((sum, opt) => sum + getOptionVoteCount(opt), 0),
     [options],
   )
 
   const uniqueVoterCount = useMemo(() => {
+    if (Number.isFinite(rawTotalVoters)) return rawTotalVoters
     const set = new Set()
     for (const opt of options) {
       if (Array.isArray(opt.voterIds)) {
@@ -55,18 +58,21 @@ const PollMessageCard = ({
       }
     }
     return set.size
-  }, [options])
+  }, [options, rawTotalVoters])
 
   const handleToggleOption = async (optionId) => {
     if (isClosed || isVoting || !conversationId || !messageId) return
 
-    const currentSelected = options
-      .filter(
-        (opt) =>
-          Array.isArray(opt.voterIds) &&
-          opt.voterIds.some((id) => Number(id) === myId),
-      )
-      .map((opt) => opt.id)
+    const currentSelected =
+      myVotedOptionIds !== null
+        ? myVotedOptionIds.filter((id) => options.some((opt) => opt.id === id))
+        : options
+            .filter(
+              (opt) =>
+                Array.isArray(opt.voterIds) &&
+                opt.voterIds.some((id) => Number(id) === myId),
+            )
+            .map((opt) => opt.id)
 
     let nextSelected
     if (allowMultiple) {
@@ -83,6 +89,7 @@ const PollMessageCard = ({
         messageId,
         optionIds: nextSelected,
       }).unwrap()
+      setMyVotedOptionIds(nextSelected)
     } catch (err) {
       console.error("Failed to vote poll:", err)
       toast.error(
@@ -154,12 +161,14 @@ const PollMessageCard = ({
       {/* Options with right-aligned vote count column */}
       <div className="space-y-2">
         {options.map((opt) => {
-          const votes = Array.isArray(opt.voterIds) ? opt.voterIds.length : 0
+          const votes = getOptionVoteCount(opt)
           const isSelected =
-            Number.isFinite(myId) &&
-            myId > 0 &&
-            Array.isArray(opt.voterIds) &&
-            opt.voterIds.some((id) => Number(id) === myId)
+            myVotedOptionIds !== null
+              ? myVotedOptionIds.includes(opt.id)
+              : Number.isFinite(myId) &&
+                myId > 0 &&
+                Array.isArray(opt.voterIds) &&
+                opt.voterIds.some((id) => Number(id) === myId)
           const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0
 
           return (
@@ -251,6 +260,7 @@ const PollMessageCard = ({
           open={detailsOptionId !== null}
           onClose={() => setDetailsOptionId(null)}
           conversationId={conversationId}
+          messageId={messageId}
           poll={poll}
           initialOptionId={detailsOptionId}
         />

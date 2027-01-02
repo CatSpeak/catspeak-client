@@ -8,12 +8,18 @@ export const normalizeMessageType = (rawType) => {
   if (rawType === 5 || rawType === "5") return "Recalled"
   if (rawType === 6 || rawType === "6") return "StoryInterest"
   if (rawType === 8 || rawType === "8") return "Contact"
+  if (rawType === 9 || rawType === "9") return "Poll"
+  if (rawType === 10 || rawType === "10") return "Reminder"
+  if (rawType === 11 || rawType === "11") return "ReminderDue"
   if (typeof rawType === "string" && rawType.trim().length > 0) {
     const lower = rawType.toLowerCase()
     if (lower === "system") return "System"
     if (lower === "recalled") return "Recalled"
     if (lower === "storyinterest") return "StoryInterest"
     if (lower === "contact") return "Contact"
+    if (lower === "poll") return "Poll"
+    if (lower === "reminder") return "Reminder"
+    if (lower === "reminderdue" || lower === "reminder_due") return "ReminderDue"
     return rawType
   }
   return "Text"

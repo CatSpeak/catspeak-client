@@ -143,6 +143,7 @@ export const conversationsApi = socialApi.injectEndpoints({
       invalidatesTags: (result, error, { conversationId }) => [
         { type: "Messages", id: Number(conversationId) },
         { type: "Messages", id: String(conversationId) },
+        "Conversations",
       ],
     }),
 
@@ -695,6 +696,10 @@ export const conversationsApi = socialApi.injectEndpoints({
         method: "PUT",
         body: { question, options, allowMultiple },
       }),
+      invalidatesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
     }),
 
     // Vote / toggle votes on a group poll
@@ -704,6 +709,26 @@ export const conversationsApi = socialApi.injectEndpoints({
         method: "POST",
         body: { optionIds },
       }),
+      invalidatesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
+    }),
+
+    // Get paginated voters for a group poll
+    getPollVoters: builder.query({
+      query: ({ conversationId, messageId, optionId, offset = 0, limit = 30 }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/voters`,
+        params: {
+          ...(optionId && optionId !== "all" ? { optionId } : {}),
+          offset,
+          limit,
+        },
+      }),
+      providesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
     }),
 
     // Close a group poll
@@ -800,6 +825,8 @@ export const {
   useCreatePollMutation,
   useUpdatePollMutation,
   useVotePollMutation,
+  useGetPollVotersQuery,
+  useLazyGetPollVotersQuery,
   useClosePollMutation,
   useCreateReminderMutation,
   useUpdateReminderMutation,

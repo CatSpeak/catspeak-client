@@ -4,6 +4,37 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 
 const REMINDER_PREFIX = "Đã đến giờ nhắc hẹn:"
 
+const parseReminderDueAlert = (text) => {
+  if (text.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(text)
+      if (
+        parsed?.type === "reminderdue" ||
+        parsed?.type === "reminder_due" ||
+        (parsed?.reminderId != null && parsed?.title)
+      ) {
+        return {
+          title: String(parsed.title || "").trim(),
+          note: parsed.note ? String(parsed.note).trim() : "",
+        }
+      }
+    } catch {
+      // Not JSON; fall through to legacy prefix check
+    }
+  }
+
+  if (text.startsWith(REMINDER_PREFIX)) {
+    const body = text.slice(REMINDER_PREFIX.length).trim()
+    const [titlePart, notePart] = body.split(" — ")
+    return {
+      title: (titlePart || body).trim(),
+      note: notePart ? notePart.trim() : "",
+    }
+  }
+
+  return null
+}
+
 /**
  * SystemMessage — centered notification text for system events,
  * or a prominent Zalo-style alert card when a scheduled reminder fires.
@@ -11,10 +42,9 @@ const REMINDER_PREFIX = "Đã đến giờ nhắc hẹn:"
 const SystemMessage = memo(({ content }) => {
   const { t } = useLanguage()
   const text = String(content || "").trim()
+  const dueAlert = parseReminderDueAlert(text)
 
-  if (text.startsWith(REMINDER_PREFIX)) {
-    const body = text.slice(REMINDER_PREFIX.length).trim()
-    const [titlePart, notePart] = body.split(" — ")
+  if (dueAlert) {
     const label = t?.chat?.reminder?.dueCardPrefix || "Nhắc hẹn"
 
     return (
@@ -24,11 +54,11 @@ const SystemMessage = memo(({ content }) => {
             <AlarmClock size={20} />
           </div>
           <p className="text-sm font-bold text-gray-900 dark:text-white break-words">
-            {label}: {titlePart || body}
+            {dueAlert.title ? `${label}: ${dueAlert.title}` : label}
           </p>
-          {notePart && (
+          {dueAlert.note && (
             <p className="text-xs text-gray-500 dark:text-neutral-300 break-words">
-              {notePart}
+              {dueAlert.note}
             </p>
           )}
         </div>

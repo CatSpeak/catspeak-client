@@ -51,6 +51,24 @@ export const getMessagePreview = (msg, t) => {
     return question ? `${label}: ${question}` : label
   }
 
+  if (
+    msgType === "reminderdue" ||
+    msgType === "reminder_due" ||
+    msgType === "11"
+  ) {
+    let title = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+    }
+    const label = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+    return title ? `${label}: ${title}` : label
+  }
+
   if (msgType === "reminder" || msgType === "10") {
     let title = ""
     if (typeof rawText === "string" && rawText.trim().startsWith("{")) {

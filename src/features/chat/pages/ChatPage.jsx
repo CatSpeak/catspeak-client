@@ -116,6 +116,7 @@ const ChatPage = () => {
     failOptimisticMessage,
     retryOptimisticMessageMarkSending,
     removeOptimisticMessage,
+    removeMessageLocal,
   } = useChatMessages(queryId)
 
   const {
@@ -147,13 +148,22 @@ const ChatPage = () => {
     handleSendVoice: sendVoiceAction,
     handleRetryUpload,
     handleCancelUpload,
-    handleDeleteForMe,
+    handleDeleteForMe: deleteForMeAction,
     handleRecall,
     handleEditMessage: editMessageAction,
     handleToggleReaction: toggleReactionAction,
     handlePinMessage,
     handleUnpinMessage,
   } = useChatMessageActions(selectedId)
+
+  const handleDeleteForMe = useCallback(
+    async (message) => {
+      const msgId = message?.id || message?.messageId
+      await deleteForMeAction(message)
+      if (msgId) removeMessageLocal(msgId)
+    },
+    [deleteForMeAction, removeMessageLocal],
+  )
 
   const handleEditMessage = useCallback(
     async (message, newContent) => {

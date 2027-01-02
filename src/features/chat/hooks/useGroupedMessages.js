@@ -48,10 +48,14 @@ export const useGroupedMessages = ({
     const FIVE_MIN = 5 * 60 * 1000
 
     const getMessageTypeStr = (m) => String(m?.messageType || "").toLowerCase()
+    const isSystemLikeType = (typeStr) =>
+      typeStr === "system" ||
+      typeStr === "reminderdue" ||
+      typeStr === "reminder_due"
 
     let lastNonSystemMsgIndex = -1
     for (let i = messages.length - 1; i >= 0; i--) {
-      if (getMessageTypeStr(messages[i]) !== "system") {
+      if (!isSystemLikeType(getMessageTypeStr(messages[i]))) {
         lastNonSystemMsgIndex = i
         break
       }
@@ -69,11 +73,15 @@ export const useGroupedMessages = ({
       let incomingFound = 0
       for (let i = messages.length - 1; i >= 0; i--) {
         const m = messages[i]
-        if (getMessageTypeStr(m) === "system") continue
+        const mType = getMessageTypeStr(m)
+        if (mType === "system") continue
         const sId = m.senderId ?? m.sender?.accountId
+        const isReminderDue =
+          mType === "reminderdue" || mType === "reminder_due"
         const isMine =
-          Number(sId) === myIdCheck ||
-          (sourceIdCheck != null && Number(sId) === sourceIdCheck)
+          !isReminderDue &&
+          (Number(sId) === myIdCheck ||
+            (sourceIdCheck != null && Number(sId) === sourceIdCheck))
         if (isMine) break
         incomingFound++
         firstUnreadIndex = i
@@ -120,8 +128,8 @@ export const useGroupedMessages = ({
 
       const msgTypeStr = getMessageTypeStr(msg)
 
-      // System messages handling (messageType 4 or "system")
-      if (msgTypeStr === "system") {
+      // System & ReminderDue messages handling (centered alert/system row)
+      if (isSystemLikeType(msgTypeStr)) {
         groupedItems.push({
           type: "system",
           id: msgId,
@@ -193,7 +201,7 @@ export const useGroupedMessages = ({
       // Grouping: same sender within 5 minutes on the same date in user's timezone
       const isSameSenderAsPrev =
         prevMsg &&
-        getMessageTypeStr(prevMsg) !== "system" &&
+        !isSystemLikeType(getMessageTypeStr(prevMsg)) &&
         prevSenderId === msgSenderId &&
         new Date(msgTimestamp) - new Date(prevTimestamp) < FIVE_MIN &&
         getDateKeyInTz(msgTimestamp, userTimeZone) ===
@@ -201,7 +209,7 @@ export const useGroupedMessages = ({
 
       const isSameSenderAsNext =
         nextMsg &&
-        getMessageTypeStr(nextMsg) !== "system" &&
+        !isSystemLikeType(getMessageTypeStr(nextMsg)) &&
         nextSenderId === msgSenderId &&
         new Date(nextTimestamp) - new Date(msgTimestamp) < FIVE_MIN &&
         getDateKeyInTz(msgTimestamp, userTimeZone) ===

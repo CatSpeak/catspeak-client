@@ -140,11 +140,12 @@ const ChatBubble = ({
   const msgTypeLower = String(message?.messageType || "").toLowerCase()
   const rawMsgText = String(message?.content || message?.messageContent || "").trim()
   const isStructuredCard =
-    ["contact", "8", "poll", "9", "reminder", "10"].includes(msgTypeLower) ||
+    ["contact", "8", "poll", "9", "reminder", "10", "reminderdue", "11"].includes(msgTypeLower) ||
     (rawMsgText.startsWith("{") &&
       (rawMsgText.includes('"type":"contact"') ||
         rawMsgText.includes('"type":"poll"') ||
-        rawMsgText.includes('"type":"reminder"')))
+        rawMsgText.includes('"type":"reminder"') ||
+        rawMsgText.includes('"type":"reminderdue"')))
   const msgTime = message?.timestamp ? new Date(message.timestamp).getTime() : 0
   const isWithinEditWindow = Date.now() - msgTime < 30 * 60 * 1000
   const canEdit =

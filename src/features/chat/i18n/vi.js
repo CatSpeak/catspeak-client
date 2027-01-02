@@ -232,6 +232,8 @@ export default {
       closeFailed: "Không thể đóng bình chọn",
       detailsTitle: "Chi tiết bình chọn",
       noVotersYet: "Chưa có ai bình chọn",
+      loadMoreVoters: "Xem thêm người bình chọn",
+      loadingVoters: "Đang tải...",
       duplicateOptions: "Các lựa chọn bình chọn không được trùng nhau.",
     },
     reminder: {
@@ -240,7 +242,7 @@ export default {
       editTitle: "Chỉnh sửa nhắc hẹn",
       editAction: "Sửa",
       titleLabel: "Nội dung nhắc hẹn",
-      titlePlaceholder: "Ví dụ: Nộp bài tập Speaking tuần 3",
+      titlePlaceholder: "Nhập nội dung nhắc hẹn...",
       timeLabel: "Thời gian nhắc",
       noteLabel: "Ghi chú (không bắt buộc)",
       notePlaceholder: "Thêm chi tiết nếu cần...",

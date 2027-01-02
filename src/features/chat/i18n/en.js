@@ -232,6 +232,8 @@ export default {
       closeFailed: "Failed to close poll",
       detailsTitle: "Poll details",
       noVotersYet: "No votes yet",
+      loadMoreVoters: "Load more voters",
+      loadingVoters: "Loading...",
       duplicateOptions: "Poll options must be unique.",
     },
     reminder: {
@@ -240,7 +242,7 @@ export default {
       editTitle: "Edit reminder",
       editAction: "Edit",
       titleLabel: "Reminder title",
-      titlePlaceholder: "e.g., Submit Week 3 Speaking task",
+      titlePlaceholder: "Enter reminder content...",
       timeLabel: "Remind at",
       noteLabel: "Note (optional)",
       notePlaceholder: "Add details if needed...",

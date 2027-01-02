@@ -89,6 +89,15 @@ export default function useChatMessagesRealtime({
         const newContent = payload?.messageContent ?? payload?.newContent
         const lastEdited = payload?.lastEdited
 
+        if (msgId) {
+          dispatch(
+            conversationsApi.util.invalidateTags([
+              { type: "PollVoters", id: Number(msgId) },
+              { type: "PollVoters", id: String(msgId) },
+            ]),
+          )
+        }
+
         if (
           !selectedId ||
           !convId ||
@@ -98,12 +107,50 @@ export default function useChatMessagesRealtime({
           return
         }
 
+        const myIdNum = currentUserId != null ? Number(currentUserId) : null
+
         setAccumulatedMessages((prev) =>
           prev.map((m) => {
             if (Number(m.messageId) === Number(msgId)) {
+              let mergedContent = newContent
+              if (
+                myIdNum &&
+                String(m.messageType || "").toLowerCase() === "poll" &&
+                typeof m.messageContent === "string" &&
+                typeof newContent === "string"
+              ) {
+                try {
+                  const prevPoll = JSON.parse(m.messageContent)
+                  const nextPoll = JSON.parse(newContent)
+                  if (Array.isArray(prevPoll?.options) && Array.isArray(nextPoll?.options)) {
+                    let changed = false
+                    for (const nextOpt of nextPoll.options) {
+                      const prevOpt = prevPoll.options.find((o) => o.id === nextOpt.id)
+                      const hadMyVote =
+                        Array.isArray(prevOpt?.voterIds) &&
+                        prevOpt.voterIds.some((id) => Number(id) === myIdNum)
+                      if (
+                        hadMyVote &&
+                        Array.isArray(nextOpt.voterIds) &&
+                        nextOpt.voterIds.length >= 50 &&
+                        !nextOpt.voterIds.some((id) => Number(id) === myIdNum)
+                      ) {
+                        nextOpt.voterIds[nextOpt.voterIds.length - 1] = myIdNum
+                        changed = true
+                      }
+                    }
+                    if (changed) {
+                      mergedContent = JSON.stringify(nextPoll)
+                    }
+                  }
+                } catch {
+                  // Ignore malformed JSON
+                }
+              }
+
               return {
                 ...m,
-                messageContent: newContent,
+                messageContent: mergedContent,
                 isEdited: true,
                 lastEdited: lastEdited || new Date().toISOString(),
               }
@@ -142,6 +189,25 @@ export default function useChatMessagesRealtime({
             return m
           }),
         )
+      },
+
+      MessageDeletedForMe: (payload) => {
+        const convId = payload?.conversationId
+        const msgId = payload?.messageId
+
+        if (
+          !selectedId ||
+          !convId ||
+          Number(convId) !== Number(selectedId) ||
+          !msgId
+        ) {
+          return
+        }
+
+        setAccumulatedMessages((prev) =>
+          prev.filter((m) => Number(m.messageId ?? m.id) !== Number(msgId)),
+        )
+        dispatch(conversationsApi.util.invalidateTags(["Conversations"]))
       },
 
       MessageRecalled: (payload) => {

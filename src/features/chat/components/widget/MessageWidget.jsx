@@ -82,7 +82,7 @@ const MessageWidget = () => {
     handleSendVoice,
     handleRetryUpload,
     handleCancelUpload,
-    handleDeleteForMe,
+    handleDeleteForMe: deleteForMeAction,
     handleRecall,
     handleEditMessage: editMessageAction,
     handleToggleReaction: toggleReactionAction,
@@ -185,7 +185,17 @@ const MessageWidget = () => {
     failOptimisticMessage,
     retryOptimisticMessageMarkSending,
     removeOptimisticMessage,
+    removeMessageLocal,
   } = useChatMessages(activeConvIdToFetch)
+
+  const handleDeleteForMe = useCallback(
+    async (message) => {
+      const msgId = message?.id || message?.messageId
+      await deleteForMeAction(message)
+      if (msgId) removeMessageLocal(msgId)
+    },
+    [deleteForMeAction, removeMessageLocal],
+  )
 
   // Preserve last non-empty messages so exiting detail screen never flashes empty state
   const [cachedMessages, setCachedMessages] = useState(activeMessages)

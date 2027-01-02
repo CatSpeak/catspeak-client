@@ -231,6 +231,8 @@ export default {
       closeFailed: "结束投票失败",
       detailsTitle: "投票详情",
       noVotersYet: "暂无投票",
+      loadMoreVoters: "加载更多投票人",
+      loadingVoters: "加载中...",
       duplicateOptions: "投票选项不能重复。",
     },
     reminder: {
@@ -239,7 +241,7 @@ export default {
       editTitle: "编辑提醒",
       editAction: "编辑",
       titleLabel: "提醒内容",
-      titlePlaceholder: "例如：提交第3周口语作业",
+      titlePlaceholder: "输入提醒内容...",
       timeLabel: "提醒时间",
       noteLabel: "备注（可选）",
       notePlaceholder: "补充说明...",
