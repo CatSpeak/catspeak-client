@@ -34,6 +34,7 @@ import {
 import { useVideoCall } from "@/features/video-call/hooks/useVideoCall"
 import { useScreenShare } from "@/features/video-call/hooks/useScreenShare"
 import { useWatchTogether } from "@/features/video-call/hooks/useWatchTogether"
+import { usePresentation } from "@/features/video-call/hooks/usePresentation"
 import { useRecording } from "@/features/video-call/hooks/useRecording"
 import { useRecordingStatus } from "@/features/video-call/hooks/useRecordingStatus"
 import { useVideoChatSignalR } from "@/features/video-call/hooks/useVideoChatSignalR"
@@ -718,6 +719,7 @@ const GlobalCallContent = ({
     }
   }, [sessionRecordings, sessionId, user?.accountId, t])
 
+  const presentationRef = useRef(null)
   const {
     isConnected: isSignalRConnected,
     connection: signalRConnection,
@@ -938,6 +940,11 @@ const GlobalCallContent = ({
         // reset this viewer's synced copy so the spotlight hides even when the
         // host could not publish a stop message itself.
         watchTogether.stopLocal?.()
+      } else if (event === "PresentationStateChanged") {
+        presentationRef.current?.handleSignalRPresentationState?.(
+          data?.sessionId,
+          data?.state,
+        )
       }
     },
     apiRoomId,
@@ -1665,6 +1672,101 @@ const GlobalCallContent = ({
     lkRoom,
   })
   watchTogetherActiveRef.current = Boolean(watchTogether?.isMediaActive)
+  const stopActiveScreenShareForPresentation = useCallback(async () => {
+    if (screenShareState.isLocalScreenShare) {
+      return screenShareState.toggleScreenShare?.()
+    }
+    const remotePresenter = screenShareState.screenShareTrackRef?.participant
+    if (!screenShareState.screenShareOn || !remotePresenter) return false
+
+    const canStopRemoteShare =
+      isHostUser ||
+      hasCoHostPermission(
+        liveCoHost,
+        user?.accountId,
+        CO_HOST_PERMISSIONS.STOP_MEMBER_SHARE,
+      )
+    if (!canStopRemoteShare) return false
+
+    const remoteMeta = remotePresenter.metadata
+      ? parseMetadata(remotePresenter.metadata)
+      : {}
+    const targetAccountId = Number(
+      remoteMeta.accountId || remotePresenter.identity,
+    )
+    if (
+      apiRoomId &&
+      Number.isInteger(targetAccountId) &&
+      targetAccountId > 0 &&
+      roomsApi.endpoints?.muteParticipant?.initiate
+    ) {
+      try {
+        await dispatch(
+          roomsApi.endpoints.muteParticipant.initiate({
+            id: apiRoomId,
+            targetAccountId,
+            trackKind: "screen",
+            muted: true,
+          }),
+        ).unwrap()
+      } catch {
+        /* best-effort remote screen-share stop; do not block presentation start */
+        return false
+      }
+    }
+
+    if (lkRoom?.localParticipant) {
+      try {
+        const payload = new TextEncoder().encode(
+          JSON.stringify({
+            action: "MUTE_PARTICIPANT",
+            targetId: String(
+              remoteMeta.accountId || remotePresenter.identity || "",
+            ),
+            targetIdentity: String(remotePresenter.identity || ""),
+            trackKind: "screen",
+            muted: true,
+            senderId: String(user?.accountId ?? ""),
+            senderIdentity: String(lkRoom.localParticipant.identity ?? ""),
+          }),
+        )
+        lkRoom.localParticipant.publishData(payload, {
+          topic: "moderation",
+          reliable: true,
+        })
+      } catch {
+        /* best-effort moderation DataPacket */
+      }
+    }
+    return true
+  }, [
+    apiRoomId,
+    dispatch,
+    isHostUser,
+    liveCoHost,
+    lkRoom,
+    screenShareState,
+    user?.accountId,
+  ])
+
+  const presentation = usePresentation({
+    sessionId,
+    roomData,
+    lkRoom,
+    user,
+    token,
+    isHost: isHostUser,
+    coHost: liveCoHost,
+    allowStudentShare,
+    isLowPower: Boolean(isLowPower),
+    isDataSaver,
+    hasActiveScreenShare: Boolean(screenShareState.screenShareOn),
+    onStopScreenShare: stopActiveScreenShareForPresentation,
+    hasActiveWatchTogether: Boolean(watchTogether.isMediaActive),
+    onStopWatchTogether: () => watchTogether.stopMedia?.(),
+    t,
+  })
+  presentationRef.current = presentation
   const recordingState = useRecording(lkRoom, {
     isRecording,
     setIsRecording,
@@ -1857,12 +1959,29 @@ const GlobalCallContent = ({
     isInCall,
     isCallReady: Boolean(lkRoom) && isConnected,
     isPiP,
-    autoPiP,
+    autoPiP: Boolean(autoPiP && !presentation.isPresentationActive),
     enterPiP: actions.enterPiP,
     exitPiP: actions.exitPiP,
   })
 
   const { enterPiP, exitPiP } = actions
+  const handleToggleScreenShare = useCallback(async () => {
+    if (
+      presentationRef.current?.isPresentationActive &&
+      !screenShareState.screenShareOn
+    ) {
+      if (!presentationRef.current?.canControlPresentation) {
+        toast.error(
+          t?.rooms?.videoCall?.presentation?.errors?.conflict ||
+            "Another presentation is currently active.",
+        )
+        return false
+      }
+      const closed = await presentationRef.current?.closePresentation?.()
+      if (!closed) return false
+    }
+    return actions.handleToggleScreenShare?.()
+  }, [actions, screenShareState.screenShareOn, t])
   const isPiPRef = useRef(isPiP)
   isPiPRef.current = isPiP
   const isLocalScreenShareRef = useRef(screenShareState.isLocalScreenShare)
@@ -1937,6 +2056,7 @@ const GlobalCallContent = ({
     try {
       ms.setActionHandler("enterpictureinpicture", () => {
         if (isPiPRef.current) return
+        if (presentationRef.current?.isPresentationActive) return
         if (isLocalScreenShareRef.current && shareAutoPipDismissedRef.current) {
           return
         }
@@ -2581,7 +2701,7 @@ const GlobalCallContent = ({
       screenSharePresenterId: screenShareState.presenterId,
       isLocalScreenShare: screenShareState.isLocalScreenShare,
       presenterDisplayName: screenShareState.presenterDisplayName,
-      handleToggleScreenShare: actions.handleToggleScreenShare,
+      handleToggleScreenShare,
       isTogglingScreenShare: screenShareState.isTogglingScreenShare,
       canShareScreen: screenShareState.canShareScreen,
       // Ticket 08/09: selected desktop source, including full-display displayId.
@@ -2602,6 +2722,34 @@ const GlobalCallContent = ({
       reportSyncError: watchTogether.reportError,
       showWatchTogether,
       setShowWatchTogether,
+      // In-room presentation
+      presentationState: presentation.activeState,
+      isPresentationActive: presentation.isPresentationActive,
+      showPresentationPicker: presentation.showPicker,
+      setShowPresentationPicker: presentation.setShowPicker,
+      presentationTakeoverRequest: presentation.takeoverRequest,
+      confirmPresentationTakeover: presentation.confirmTakeover,
+      cancelPresentationTakeover: presentation.cancelTakeover,
+      isPresentationUploading: presentation.isUploading,
+      isPresentationPreparing: presentation.isPreparing,
+      presentationUploadError: presentation.uploadError,
+      clearPresentationUploadError: presentation.clearUploadError,
+      uploadAndStartPresentation: presentation.uploadAndStartDeck,
+      startPresentationFromMaterial: presentation.startFromMaterial,
+      goToPresentationPage: presentation.goToPage,
+      closePresentation: presentation.closePresentation,
+      presentationPageUrl: presentation.activePageUrl,
+      presentationPageLoading: presentation.activePageLoading,
+      presentationPageError: presentation.activePageError,
+      presentationPageDimensions: presentation.activePageDimensions,
+      retryPresentationPage: presentation.retryActivePage,
+      isClassRoom: presentation.isClassRoom,
+      presentationClassId: presentation.classId,
+      isTeacher: presentation.isTeacher,
+      canStartPresentation: presentation.canStartPresentation,
+      canControlPresentation: presentation.canControlPresentation,
+      isPresentationPresenter: presentation.isPresentationPresenter,
+      isPresentationBusy: presentation.isActionBusy,
       // Recording
       isRecording: isRecording,
       isTogglingRecording: recordingState.isTogglingRecording,
@@ -2716,8 +2864,10 @@ const GlobalCallContent = ({
       triggerStarterGreeting,
       loadMoreMeetingSuggestions,
       actions,
+      handleToggleScreenShare,
       screenShareState,
       watchTogether,
+      presentation,
       showWatchTogether,
       isRecording,
       recordingStartTime,

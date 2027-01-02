@@ -1,7 +1,12 @@
-import { describe, expect, test } from "vitest"
+// @vitest-environment happy-dom
+import React, { act } from "react"
+import { createRoot } from "react-dom/client"
+import { RoomEvent } from "livekit-client"
+import { afterEach, describe, expect, test, vi } from "vitest"
 
 import {
   ANNOTATION_POINT_BATCH_MS,
+  useScreenAnnotation,
   applyAnnotationPacketToState,
   applySyncSnapshotToState,
   computeAnnotationPermissions,
@@ -36,6 +41,10 @@ import {
   buildTextCommitPacket,
   buildUndoPacket,
   createAnnotationSyncBuffers,
+  ANNOTATION_TOPIC,
+  encodeAnnotationPacket,
+  buildPresentationSurfaceKey,
+  buildSyncRequestPacket,
 } from "../utils/annotationProtocol.js"
 import { LASER_TTL_MS } from "../utils/annotationRenderer.js"
 
@@ -1007,5 +1016,291 @@ describe("laser expiry", () => {
     expect(Object.keys(pruneAnnotationLasers(lasers, 1000 + LASER_TTL_MS + 1))).toEqual([
       "b",
     ])
+  })
+})
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const makeParticipant = (accountId) => ({
+  identity: `user-${accountId}`,
+  metadata: JSON.stringify({ accountId, fullName: `User ${accountId}` }),
+})
+
+const createMockRoom = () => {
+  const listeners = new Map()
+  const published = []
+  const room = {
+    localParticipant: {
+      publishData: vi.fn((payload, options) => {
+        let packet = null
+        try {
+          packet = JSON.parse(new TextDecoder().decode(payload))
+        } catch {
+          packet = null
+        }
+        published.push({ packet, options })
+        return Promise.resolve()
+      }),
+    },
+    on: vi.fn((event, handler) => {
+      const list = listeners.get(event) ?? []
+      list.push(handler)
+      listeners.set(event, list)
+    }),
+    off: vi.fn((event, handler) => {
+      const list = listeners.get(event) ?? []
+      listeners.set(
+        event,
+        list.filter((entry) => entry !== handler),
+      )
+    }),
+  }
+
+  const emitData = (packet, participant, topic = ANNOTATION_TOPIC) => {
+    const payload =
+      typeof packet === "string" || packet instanceof Uint8Array
+        ? packet
+        : encodeAnnotationPacket(packet)
+    for (const handler of listeners.get(RoomEvent.DataReceived) ?? []) {
+      handler(payload, participant, "reliable", topic)
+    }
+  }
+
+  return { room, published, emitData }
+}
+
+const createHookHarness = () => {
+  const container = document.createElement("div")
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const latestRef = { current: null }
+  const Probe = (props) => {
+    const hookValue = useScreenAnnotation(props)
+    React.useEffect(() => {
+      latestRef.current = hookValue
+    })
+    return null
+  }
+  const render = async (props) => {
+    await act(async () => {
+      root.render(React.createElement(Probe, props))
+    })
+    return latestRef.current
+  }
+  const hook = () => latestRef.current
+  const unmount = async () => {
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+  }
+  return { render, hook, unmount }
+}
+
+let activeHarnesses = []
+
+afterEach(async () => {
+  for (const harness of activeHarnesses) {
+    await harness.unmount()
+  }
+  activeHarnesses = []
+})
+
+const mountHook = async (props) => {
+  const harness = createHookHarness()
+  activeHarnesses.push(harness)
+  await harness.render(props)
+  return harness
+}
+
+const presenterHookProps = (room, surfaceKey, overrides = {}) => ({
+  room,
+  surfaceKey,
+  screenTrackSid: surfaceKey,
+  presentationId: "p1",
+  enabled: true,
+  isPrimary: true,
+  isHost: true,
+  isPresenter: true,
+  accountId: "1",
+  authorName: "Host",
+  allowAnnotation: true,
+  moderatorAccountIds: [1],
+  ...overrides,
+})
+
+const drawStroke = async (harness, pt = [0.1, 0.1]) => {
+  await act(async () => {
+    const hook = harness.hook()
+    hook.beginStroke({ tool: "pen", color: "#ef4444", width: 4, pt })
+    hook.extendStroke([pt[0] + 0.2, pt[1] + 0.2])
+    hook.endStroke()
+  })
+}
+
+describe("useScreenAnnotation per-page presentation state", () => {
+  test("isolates strokes per page and restores them when switching back", async () => {
+    const mock = createMockRoom()
+    const p1 = buildPresentationSurfaceKey("p1", 1)
+    const p2 = buildPresentationSurfaceKey("p1", 2)
+    const harness = await mountHook(presenterHookProps(mock.room, p1))
+
+    await drawStroke(harness, [0.1, 0.1])
+    expect(harness.hook().items).toHaveLength(1)
+    const firstId = harness.hook().items[0].id
+
+    await harness.render(presenterHookProps(mock.room, p2))
+    expect(harness.hook().items).toEqual([])
+    expect(harness.hook().trackSid).toBe(p2)
+
+    await drawStroke(harness, [0.2, 0.2])
+    expect(harness.hook().items).toHaveLength(1)
+    const secondId = harness.hook().items[0].id
+    expect(secondId).not.toBe(firstId)
+
+    await harness.render(presenterHookProps(mock.room, p1))
+    expect(harness.hook().items.map((item) => item.id)).toEqual([firstId])
+  })
+
+  test("clears cached pages when the presentation changes or closes", async () => {
+    const mock = createMockRoom()
+    const p1 = buildPresentationSurfaceKey("p1", 1)
+    const p1Page2 = buildPresentationSurfaceKey("p1", 2)
+    const p2 = buildPresentationSurfaceKey("p2", 1)
+    const harness = await mountHook(presenterHookProps(mock.room, p1))
+
+    await drawStroke(harness, [0.1, 0.1])
+    await harness.render(presenterHookProps(mock.room, p1Page2))
+    expect(harness.hook().items).toEqual([])
+
+    await harness.render(
+      presenterHookProps(mock.room, p2, { presentationId: "p2" }),
+    )
+    expect(harness.hook().items).toEqual([])
+
+    await harness.render(
+      presenterHookProps(mock.room, p1, { presentationId: "p1" }),
+    )
+    expect(harness.hook().items).toEqual([])
+
+    await drawStroke(harness, [0.3, 0.3])
+    expect(harness.hook().items).toHaveLength(1)
+
+    await harness.render(
+      presenterHookProps(mock.room, null, {
+        presentationId: null,
+        screenTrackSid: null,
+      }),
+    )
+    expect(harness.hook().items).toEqual([])
+    expect(harness.hook().trackSid).toBeNull()
+
+    await harness.render(
+      presenterHookProps(mock.room, p1, { presentationId: "p1" }),
+    )
+    expect(harness.hook().items).toEqual([])
+  })
+
+  test("caches committed sibling-page packets while another page is active", async () => {
+    const mock = createMockRoom()
+    const p1 = buildPresentationSurfaceKey("p1", 1)
+    const p2 = buildPresentationSurfaceKey("p1", 2)
+    const harness = await mountHook(presenterHookProps(mock.room, p1))
+
+    await act(async () => {
+      mock.emitData(
+        buildStrokeEndPacket({ trackSid: p2, item: makeItem("sibling-1", "42") }),
+        makeParticipant(42),
+      )
+    })
+    expect(harness.hook().items).toEqual([])
+
+    await harness.render(presenterHookProps(mock.room, p2))
+    expect(harness.hook().items.map((item) => item.id)).toEqual(["sibling-1"])
+  })
+
+  test("answers presentation-scoped sync requests with active and non-empty sibling pages", async () => {
+    const mock = createMockRoom()
+    const p1 = buildPresentationSurfaceKey("p1", 1)
+    const p2 = buildPresentationSurfaceKey("p1", 2)
+    const harness = await mountHook(presenterHookProps(mock.room, p1))
+
+    await drawStroke(harness, [0.1, 0.1])
+    const p1StrokeId = harness.hook().items[0].id
+    await harness.render(presenterHookProps(mock.room, p2))
+    await drawStroke(harness, [0.2, 0.2])
+    const p2StrokeId = harness.hook().items[0].id
+    await harness.render(presenterHookProps(mock.room, p1))
+    expect(harness.hook().items.map((item) => item.id)).toEqual([p1StrokeId])
+
+    mock.published.length = 0
+    await act(async () => {
+      mock.emitData(
+        buildSyncRequestPacket({
+          trackSid: p1,
+          requesterId: "99",
+          scope: "presentation",
+        }),
+        makeParticipant(99),
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350))
+    })
+
+    const snapshots = mock.published
+      .map((entry) => entry.packet)
+      .filter((packet) => packet?.t === "sync-snap")
+    const activeSnap = snapshots.find((packet) => packet.trackSid === p1)
+    const siblingSnap = snapshots.find((packet) => packet.trackSid === p2)
+    expect(activeSnap).toBeTruthy()
+    expect(activeSnap.itemsChunk.map((item) => item.id)).toEqual([p1StrokeId])
+    expect(siblingSnap).toBeTruthy()
+    expect(siblingSnap.itemsChunk.map((item) => item.id)).toEqual([p2StrokeId])
+  })
+
+  test("rejects external AI agents and ignores non-moderator control packets", async () => {
+    const mock = createMockRoom()
+    const p1 = buildPresentationSurfaceKey("p1", 1)
+    const harness = await mountHook(
+      presenterHookProps(mock.room, p1, {
+        isHost: false,
+        isPresenter: false,
+        accountId: "42",
+        authorName: "Member",
+        moderatorAccountIds: [1],
+      }),
+    )
+
+    await drawStroke(harness, [0.1, 0.1])
+    expect(harness.hook().items).toHaveLength(1)
+
+    const agentParticipant = {
+      identity: "ext-agent-assistant",
+      metadata: JSON.stringify({ accountId: 77, fullName: "AI" }),
+    }
+    await act(async () => {
+      mock.emitData(
+        buildStrokeEndPacket({ trackSid: p1, item: makeItem("agent-stroke", "77") }),
+        agentParticipant,
+      )
+    })
+    expect(harness.hook().items).toHaveLength(1)
+
+    await act(async () => {
+      mock.emitData(
+        buildClearPacket({ trackSid: p1, scope: "all", authorId: "99" }),
+        makeParticipant(99),
+      )
+    })
+    expect(harness.hook().items).toHaveLength(1)
+
+    await act(async () => {
+      mock.emitData(
+        buildPresenterLockPacket({ trackSid: p1, locked: true }),
+        makeParticipant(99),
+      )
+    })
+    expect(harness.hook().presenterLocked).toBe(false)
   })
 })

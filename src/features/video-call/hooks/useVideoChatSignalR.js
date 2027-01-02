@@ -114,6 +114,15 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
       }
     })
 
+    connection.on("PresentationStateChanged", (sessId, state) => {
+      if (Number(sessId) === Number(sessionId) && onEventReceivedRef.current) {
+        onEventReceivedRef.current("PresentationStateChanged", {
+          sessionId: Number(sessId),
+          state,
+        })
+      }
+    })
+
     // Picture IT Events
     connection.on("OnSyncGameState", (sessId, senderId, statePayload) => {
       if (Number(sessId) === Number(sessionId) && onEventReceivedRef.current) {

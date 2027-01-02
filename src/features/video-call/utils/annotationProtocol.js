@@ -40,6 +40,15 @@ export const SHAPE_TOOLS = new Set(["line", "arrow", "rect", "ellipse"])
 export const ANNOTATION_ITEM_KINDS = new Set(["stroke", "shape", "text"])
 export const CLEAR_SCOPES = new Set(["mine", "others", "all"])
 
+export const SCREEN_SURFACE_PREFIX = "screen:"
+export const PRESENTATION_SURFACE_PREFIX = "pres:"
+export const SURFACE_KEY_RE =
+  /^(screen:[^\s]{1,240}|pres:[A-Za-z0-9_-]{1,128}:p[1-9]\d{0,3})$/
+
+const PRESENTATION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
+const PRESENTATION_PAGE_MIN = 1
+const PRESENTATION_PAGE_MAX = 9999
+
 export const ANNOTATION_PACKET_TYPES = new Set([
   "stroke-start",
   "stroke-point",
@@ -89,6 +98,79 @@ const isAnnotationColor = (value) =>
 const isItemId = (value) => isBoundedString(value, MAX_ITEM_ID_LENGTH)
 const isAuthorId = (value) => isBoundedString(value, MAX_AUTHOR_ID_LENGTH)
 const isAuthorName = (value) => isBoundedString(value, MAX_AUTHOR_NAME_LENGTH)
+
+export const buildScreenSurfaceKey = (trackSid) => {
+  if (
+    typeof trackSid !== "string" ||
+    trackSid.length === 0 ||
+    trackSid.length > 240 ||
+    /\s/.test(trackSid)
+  ) {
+    return null
+  }
+  return `${SCREEN_SURFACE_PREFIX}${trackSid}`
+}
+
+export const buildPresentationSurfaceKey = (presentationId, pageIndex) => {
+  if (
+    typeof presentationId !== "string" ||
+    !PRESENTATION_ID_RE.test(presentationId)
+  ) {
+    return null
+  }
+  if (
+    !Number.isInteger(pageIndex) ||
+    pageIndex < PRESENTATION_PAGE_MIN ||
+    pageIndex > PRESENTATION_PAGE_MAX
+  ) {
+    return null
+  }
+  return `${PRESENTATION_SURFACE_PREFIX}${presentationId}:p${pageIndex}`
+}
+
+export const parseSurfaceKey = (key) => {
+  if (typeof key !== "string" || !SURFACE_KEY_RE.test(key)) return null
+  if (key.startsWith(SCREEN_SURFACE_PREFIX)) {
+    return {
+      kind: "screen",
+      trackSid: key.slice(SCREEN_SURFACE_PREFIX.length),
+    }
+  }
+  if (!key.startsWith(PRESENTATION_SURFACE_PREFIX)) return null
+  const rest = key.slice(PRESENTATION_SURFACE_PREFIX.length)
+  const marker = rest.indexOf(":p")
+  if (marker <= 0) return null
+  const presentationId = rest.slice(0, marker)
+  const pageIndex = Number(rest.slice(marker + 2))
+  if (
+    !PRESENTATION_ID_RE.test(presentationId) ||
+    !Number.isInteger(pageIndex) ||
+    pageIndex < PRESENTATION_PAGE_MIN ||
+    pageIndex > PRESENTATION_PAGE_MAX
+  ) {
+    return null
+  }
+  return { kind: "presentation", presentationId, pageIndex }
+}
+
+export const resolvePacketSurfaceKey = (packet) => {
+  if (!packet || typeof packet !== "object") return null
+  if (
+    typeof packet.surfaceKey === "string" &&
+    SURFACE_KEY_RE.test(packet.surfaceKey)
+  ) {
+    return packet.surfaceKey
+  }
+  if (
+    typeof packet.trackSid === "string" &&
+    (packet.trackSid.startsWith(SCREEN_SURFACE_PREFIX) ||
+      packet.trackSid.startsWith(PRESENTATION_SURFACE_PREFIX)) &&
+    SURFACE_KEY_RE.test(packet.trackSid)
+  ) {
+    return packet.trackSid
+  }
+  return buildScreenSurfaceKey(packet.trackSid)
+}
 
 const isNormalizedCoordinate = (value) =>
   isFiniteNumber(value) && value >= 0 && value <= 1
@@ -233,6 +315,15 @@ export const validateAnnotationPacket = (raw) => {
     trackSid: raw.trackSid,
     t: raw.t,
   }
+  if (raw.surfaceKey !== undefined) {
+    if (
+      typeof raw.surfaceKey !== "string" ||
+      !SURFACE_KEY_RE.test(raw.surfaceKey)
+    ) {
+      return null
+    }
+    base.surfaceKey = raw.surfaceKey
+  }
 
   switch (raw.t) {
     case "stroke-start": {
@@ -311,10 +402,15 @@ export const validateAnnotationPacket = (raw) => {
         y: raw.y,
         ts: raw.ts,
       }
-    case "sync-req":
-      return isAuthorId(raw.requesterId)
-        ? { ...base, requesterId: raw.requesterId }
-        : null
+    case "sync-req": {
+      if (!isAuthorId(raw.requesterId)) return null
+      const request = { ...base, requesterId: raw.requesterId }
+      if (raw.scope !== undefined) {
+        if (raw.scope !== "page" && raw.scope !== "presentation") return null
+        request.scope = raw.scope
+      }
+      return request
+    }
     case "sync-snap": {
       if (!isNonEmptyString(raw.snapId)) return null
       if (!Number.isInteger(raw.chunkIndex) || raw.chunkIndex < 0) return null
@@ -385,6 +481,10 @@ export const decodeAnnotationPacket = (payload) => {
 const packet = (trackSid, fields) => ({
   v: ANNOTATION_PROTOCOL_VERSION,
   trackSid,
+  ...(typeof trackSid === "string" &&
+  trackSid.startsWith(PRESENTATION_SURFACE_PREFIX)
+    ? { surfaceKey: trackSid }
+    : {}),
   ...fields,
 })
 
@@ -467,8 +567,12 @@ export const buildClearPacket = ({ trackSid, scope, authorId }) =>
 export const buildPresenterLockPacket = ({ trackSid, locked }) =>
   packet(trackSid, { t: "presenter-lock", locked: Boolean(locked) })
 
-export const buildSyncRequestPacket = ({ trackSid, requesterId }) =>
-  packet(trackSid, { t: "sync-req", requesterId: String(requesterId ?? "") })
+export const buildSyncRequestPacket = ({ trackSid, requesterId, scope }) =>
+  packet(trackSid, {
+    t: "sync-req",
+    requesterId: String(requesterId ?? ""),
+    ...(scope === "page" || scope === "presentation" ? { scope } : {}),
+  })
 
 let snapshotSequence = 0
 export const createSnapshotId = () => {
@@ -497,6 +601,10 @@ export const buildSyncSnapshotChunks = ({
   const header = {
     v: ANNOTATION_PROTOCOL_VERSION,
     trackSid,
+    ...(typeof trackSid === "string" &&
+    trackSid.startsWith(PRESENTATION_SURFACE_PREFIX)
+      ? { surfaceKey: trackSid }
+      : {}),
     t: "sync-snap",
     snapId,
     chunkIndex: 0,

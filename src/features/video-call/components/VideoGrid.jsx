@@ -5,7 +5,10 @@ import {
   VideoTilePinContext,
   useActiveSpeakerIds,
 } from "@/features/video-call/context/videoCallContext"
-import { useSpotlight } from "@/features/video-call/hooks/useSpotlight"
+import {
+  PRESENTATION_SPOTLIGHT_ITEM,
+  useSpotlight,
+} from "@/features/video-call/hooks/useSpotlight"
 import { useGame } from "@/features/games/context/GameContext"
 import { parseMetadata } from "@/features/video-call/hooks/useParticipantList"
 import {
@@ -38,6 +41,7 @@ const VideoGrid = () => {
     maxTiles,
     hideEmptyTiles,
     room,
+    isPresentationActive = false,
   } = useVideoCallContext()
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
@@ -56,7 +60,7 @@ const VideoGrid = () => {
   const { spotlightItem, handleTileClick } = useSpotlight(
     screenShareTracks,
     participants,
-    { layoutMode },
+    { layoutMode, isPresentationActive },
   )
 
   const hasScreenShare = (screenShareTracks?.length || 0) > 0
@@ -76,7 +80,9 @@ const VideoGrid = () => {
   )
 
   const totalItems =
-    (screenShareTracks?.length || 0) + filteredParticipants.length
+    (screenShareTracks?.length || 0) +
+    filteredParticipants.length +
+    (isPresentationActive ? 1 : 0)
 
   const activeSpeakerName = useMemo(() => {
     if (!Array.isArray(participants) || participants.length === 0) return null
@@ -189,6 +195,22 @@ const VideoGrid = () => {
         handleTileClick={NOOP}
         totalItems={totalItems}
         isGameActive={true}
+        isStripCollapsed={isStripCollapsed}
+        onToggleStripCollapsed={onToggleStripCollapsed}
+        activeSpeakerName={activeSpeakerName}
+      />
+    )
+  }
+
+  // ── Khi Presentation đang active: tự động dùng SpotlightLayout (kể cả grid mode) ──
+  if (isPresentationActive && !isGameActive) {
+    return (
+      <SpotlightLayout
+        spotlightItem={PRESENTATION_SPOTLIGHT_ITEM}
+        screenShareTracks={screenShareTracks}
+        participants={filteredParticipants}
+        handleTileClick={NOOP}
+        totalItems={totalItems}
         isStripCollapsed={isStripCollapsed}
         onToggleStripCollapsed={onToggleStripCollapsed}
         activeSpeakerName={activeSpeakerName}

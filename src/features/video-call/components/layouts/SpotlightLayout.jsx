@@ -13,6 +13,7 @@ import {
 } from "framer-motion"
 import { ChevronDown, ChevronUp, Eye, EyeOff, LayoutGrid } from "lucide-react"
 import ScreenShareTile from "../ScreenShareTile"
+import PresentationStageTile from "../presentation/PresentationStageTile"
 import VideoTile from "../VideoTile"
 import GameTile from "../GameTile"
 import OverflowTile from "../OverflowTile"
@@ -20,6 +21,13 @@ import { useGame } from "@/features/games/context/GameContext"
 import { useGridParticipants } from "@/features/video-call/hooks/useGridParticipants"
 import { VideoTilePinContext } from "@/features/video-call/context/videoCallContext"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
+import { PRESENTATION_SPOTLIGHT_TYPE } from "@/features/video-call/hooks/useSpotlight"
+import { useMeetingMediaControls } from "@/features/video-call/hooks/useMeetingMediaControls"
+import { resolveAllowAnnotation } from "@/features/video-call/utils/annotationPolicy"
+import {
+  CO_HOST_PERMISSIONS,
+  hasCoHostPermission,
+} from "@/features/co-host/constants"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import {
   DESKTOP_SIDEBAR_BREAKPOINT_PX,
@@ -55,8 +63,46 @@ const SpotlightLayout = ({
   const pinContext = useContext(VideoTilePinContext)
   const pinnedParticipantId = pinContext?.pinnedParticipantId ?? null
   const pausedCameraIds = pinContext?.pausedCameraIds ?? null
-  const { reportLayoutSubscriptionState } = useGlobalVideoCall()
+  const {
+    reportLayoutSubscriptionState,
+    lkRoom,
+    user,
+    room,
+    isPiP,
+    isLowPower,
+    presentationState,
+    presentationPageUrl,
+    presentationPageLoading,
+    presentationPageError,
+    presentationPageDimensions,
+    retryPresentationPage,
+    goToPresentationPage,
+    closePresentation,
+    setShowPresentationPicker,
+    canControlPresentation,
+  } = useGlobalVideoCall()
   const { t } = useLanguage()
+  const { isHost, coHost, roomStateData } = useMeetingMediaControls()
+  const allowAnnotation = resolveAllowAnnotation(roomStateData)
+  const coHostCanManageShare = (coHost?.permissions ?? []).includes(
+    CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
+  )
+  const coHostCanTakeOver =
+    hasCoHostPermission(
+      coHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.MANAGE_STUDENT_SHARE,
+    ) ||
+    hasCoHostPermission(
+      coHost,
+      user?.accountId,
+      CO_HOST_PERMISSIONS.STOP_MEMBER_SHARE,
+    )
+  const moderatorAccountIds = [
+    room?.creatorId,
+    presentationState?.presenterAccountId,
+    coHostCanManageShare ? coHost?.coHostAccountId : null,
+  ].filter((id) => id != null)
 
   const layoutCopy = t?.rooms?.videoCall?.changeLayout ?? {}
   const collapseStripLabel =
@@ -533,7 +579,11 @@ const SpotlightLayout = ({
       {/* Main spotlight tile */}
       <Motion.div
         ref={mainContainerRef}
-        layout={enableLayoutAnim && spotlightItem?.type !== "screen"}
+        layout={
+          enableLayoutAnim &&
+          spotlightItem?.type !== "screen" &&
+          spotlightItem?.type !== PRESENTATION_SPOTLIGHT_TYPE
+        }
         transition={
           prefersReducedMotion
             ? { duration: 0 }
@@ -559,6 +609,37 @@ const SpotlightLayout = ({
               isLocal={spotlightItem.trackRef.participant?.isLocal}
               readOnly={false}
               onClick={handleSpotlightClick}
+            />
+          </div>
+        ) : spotlightItem?.type === PRESENTATION_SPOTLIGHT_TYPE ? (
+          <div className="h-full w-full">
+            <PresentationStageTile
+              activeState={presentationState}
+              pageUrl={presentationPageUrl}
+              pageLoading={presentationPageLoading}
+              pageError={presentationPageError}
+              pageDimensions={presentationPageDimensions}
+              onRetryPage={retryPresentationPage}
+              onGoToPage={goToPresentationPage}
+              onClose={closePresentation}
+              onRequestTakeover={() => setShowPresentationPicker?.(true)}
+              canControl={canControlPresentation}
+              canTakeOver={Boolean(
+                (isHost || coHostCanTakeOver) &&
+                  !canControlPresentation &&
+                  isDesktopSidebar,
+              )}
+              lkRoom={lkRoom}
+              user={user}
+              isHost={isHost}
+              coHost={coHost}
+              roomStateData={roomStateData}
+              allowAnnotation={allowAnnotation}
+              moderatorAccountIds={moderatorAccountIds}
+              isLowPower={Boolean(isLowPower)}
+              readOnly={false}
+              isPiP={Boolean(isPiP)}
+              t={t}
             />
           </div>
         ) : spotlightItem?.participant ? (

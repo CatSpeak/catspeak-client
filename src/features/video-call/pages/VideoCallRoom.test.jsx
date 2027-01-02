@@ -26,12 +26,36 @@ vi.mock("react-redux", () => ({
 }))
 
 vi.mock("@/store/slices/authSlice", () => ({
+  default: (state = {}) => state,
+  logout: Object.assign(() => ({ type: "auth/logout" }), {
+    match: (action) => action?.type === "auth/logout",
+  }),
   selectCurrentUser: (state) => state?.auth?.user ?? null,
 }))
 
 vi.mock("@/store/slices/videoCallSlice", () => ({
+  default: (state = {}) => state,
   exitBreakout: () => ({ type: "test/exitBreakout" }),
 }))
+
+vi.mock("@/store/api/presentationApi", async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useGetPresentableClassMaterialsQuery: () => ({
+      data: null,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }),
+    useGetPresentablePersonalMaterialsQuery: () => ({
+      data: null,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }),
+  }
+})
 
 vi.mock("@/store/api/roomsApi", () => ({
   useStopBreakoutRoomsMutation: () => [

@@ -5,6 +5,7 @@ import {
   VideoOff,
   MonitorUp,
   MonitorOff,
+  Presentation,
   Mic,
   MicOff,
   Phone,
@@ -54,6 +55,10 @@ const VideoCallControlBar = () => {
     room,
     lkRoom,
     isAISession,
+    isPresentationActive,
+    showPresentationPicker,
+    setShowPresentationPicker,
+    canStartPresentation = true,
     // RC-11: mobile chat toggle + unread badge
     showChat,
     setShowChat,
@@ -147,6 +152,30 @@ const VideoCallControlBar = () => {
           }
         >
           {isLocalScreenShare ? <MonitorOff /> : <MonitorUp />}
+        </IconButton>
+
+        <IconButton
+          variant={
+            isPresentationActive || showPresentationPicker
+              ? "controlActive"
+              : "control"
+          }
+          disabled={!canStartPresentation}
+          onClick={() => setShowPresentationPicker?.(!showPresentationPicker)}
+          className="hidden md:flex"
+          data-testid="control-bar-presentation-btn"
+          title={
+            t.rooms?.videoCall?.presentation?.buttonLabel ||
+            t.rooms?.videoCall?.presentation?.title ||
+            "Trình chiếu slide"
+          }
+          aria-label={
+            t.rooms?.videoCall?.presentation?.buttonLabel ||
+            t.rooms?.videoCall?.presentation?.title ||
+            "Trình chiếu slide"
+          }
+        >
+          <Presentation />
         </IconButton>
 
         {/* RC-11: mobile chat toggle + unread badge (desktop uses

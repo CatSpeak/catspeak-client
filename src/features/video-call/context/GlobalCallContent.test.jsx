@@ -105,6 +105,40 @@ vi.mock("@/features/video-call/hooks/useScreenShare", () => ({
   }),
 }))
 
+vi.mock("@/features/video-call/hooks/usePresentation", () => ({
+  usePresentation: () => ({
+    activeState: null,
+    isPresentationActive: false,
+    showPicker: false,
+    setShowPicker: vi.fn(),
+    takeoverRequest: null,
+    confirmTakeover: vi.fn(),
+    cancelTakeover: vi.fn(),
+    isUploading: false,
+    isPreparing: false,
+    uploadError: null,
+    clearUploadError: vi.fn(),
+    uploadAndStartDeck: vi.fn(),
+    startFromMaterial: vi.fn(),
+    goToPage: vi.fn(),
+    closePresentation: vi.fn(),
+    stopLocalPresentationState: vi.fn(),
+    handleSignalRPresentationState: vi.fn(),
+    activePageUrl: null,
+    activePageLoading: false,
+    activePageError: null,
+    activePageDimensions: null,
+    retryActivePage: vi.fn(),
+    isClassRoom: false,
+    classId: null,
+    isTeacher: false,
+    canStartPresentation: false,
+    canControlPresentation: false,
+    isPresentationPresenter: false,
+    isActionBusy: false,
+  }),
+}))
+
 vi.mock("@/features/video-call/hooks/useWatchTogether", () => ({
   useWatchTogether: () => ({
     isMediaActive: false,

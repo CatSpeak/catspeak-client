@@ -29,13 +29,25 @@ const sameRect = (a, b) =>
  * absolutely positioned over exactly this rect, so normalized coordinates map
  * 1:1 to the shared video frame regardless of letterboxing/DPI.
  */
-const useContainedMediaRect = (containerRef, videoRef) => {
+const useContainedMediaRect = (
+  containerRef,
+  mediaRef,
+  mediaNaturalSize = null,
+) => {
   const [rect, setRect] = useState(EMPTY_RECT)
+  const explicitWidth =
+    Number.isFinite(mediaNaturalSize?.width) && mediaNaturalSize.width > 0
+      ? mediaNaturalSize.width
+      : 0
+  const explicitHeight =
+    Number.isFinite(mediaNaturalSize?.height) && mediaNaturalSize.height > 0
+      ? mediaNaturalSize.height
+      : 0
 
   useEffect(() => {
     const container = containerRef?.current
     if (!container) return undefined
-    const video = videoRef?.current ?? null
+    const media = mediaRef?.current ?? null
 
     const update = () => {
       const containerWidth = container.clientWidth
@@ -45,10 +57,30 @@ const useContainedMediaRect = (containerRef, videoRef) => {
         return
       }
 
+      const elementWidth =
+        media?.videoWidth > 0
+          ? media.videoWidth
+          : media?.naturalWidth > 0
+            ? media.naturalWidth
+            : 0
+      const elementHeight =
+        media?.videoHeight > 0
+          ? media.videoHeight
+          : media?.naturalHeight > 0
+            ? media.naturalHeight
+            : 0
       const mediaWidth =
-        video?.videoWidth > 0 ? video.videoWidth : containerWidth
+        elementWidth > 0
+          ? elementWidth
+          : explicitWidth > 0
+            ? explicitWidth
+            : containerWidth
       const mediaHeight =
-        video?.videoHeight > 0 ? video.videoHeight : containerHeight
+        elementHeight > 0
+          ? elementHeight
+          : explicitHeight > 0
+            ? explicitHeight
+            : containerHeight
       const next = computeContainedMediaRect(
         containerWidth,
         containerHeight,
@@ -66,16 +98,16 @@ const useContainedMediaRect = (containerRef, videoRef) => {
       observer.observe(container)
     }
 
-    const mediaEvents = ["loadedmetadata", "resize", "emptied"]
-    mediaEvents.forEach((event) => video?.addEventListener(event, update))
+    const mediaEvents = ["loadedmetadata", "resize", "emptied", "load"]
+    mediaEvents.forEach((event) => media?.addEventListener(event, update))
     window.addEventListener("resize", update)
 
     return () => {
       observer?.disconnect()
-      mediaEvents.forEach((event) => video?.removeEventListener(event, update))
+      mediaEvents.forEach((event) => media?.removeEventListener(event, update))
       window.removeEventListener("resize", update)
     }
-  }, [containerRef, videoRef])
+  }, [containerRef, mediaRef, explicitWidth, explicitHeight])
 
   return rect
 }
@@ -94,6 +126,8 @@ const cursorForTool = (tool) => {
 const AnnotationCanvas = ({
   containerRef,
   videoRef,
+  mediaRef = null,
+  mediaNaturalSize = null,
   items = [],
   liveStrokes = [],
   draftShape = null,
@@ -124,7 +158,12 @@ const AnnotationCanvas = ({
   const textEditorRef = useRef(null)
   const cancelledTextRef = useRef(false)
   const [textEditor, setTextEditor] = useState(null)
-  const rect = useContainedMediaRect(containerRef, videoRef)
+  const resolvedMediaRef = mediaRef || videoRef
+  const rect = useContainedMediaRect(
+    containerRef,
+    resolvedMediaRef,
+    mediaNaturalSize,
+  )
   const dpr = isLowPower
     ? 1
     : typeof window !== "undefined"

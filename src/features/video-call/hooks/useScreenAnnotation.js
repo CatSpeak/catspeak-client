@@ -13,12 +13,15 @@ import {
   MAX_AUTHOR_ID_LENGTH,
   MAX_LIVE_STROKES,
   MAX_STROKE_POINTS,
+  MAX_SYNC_CHUNKS,
   SHAPE_TOOLS,
+  SURFACE_KEY_RE,
   SYNC_REQUEST_FALLBACK_MS,
   appendAnnotationItem,
   buildClearPacket,
   buildErasePacket,
   buildLaserMovePacket,
+  buildPresentationSurfaceKey,
   buildPresenterLockPacket,
   buildRedoPacket,
   buildShapeCommitPacket,
@@ -36,6 +39,7 @@ import {
   decodeAnnotationPacket,
   encodeAnnotationPacket,
   mergeSnapshotItems,
+  parseSurfaceKey,
   prepareStrokePoints,
   reassembleSyncChunk,
   removeAnnotationItems,
@@ -120,6 +124,83 @@ export const createAnnotationHistory = () => ({
   undoStack: [],
   redoStack: [],
 })
+
+export const MAX_CACHED_PRESENTATION_PAGES = 100
+export const MAX_TOTAL_PRESENTATION_ITEMS = 4000
+
+const enforcePresentationPageBudget = (pageStates, activeTrackSid = null) => {
+  while (pageStates.size > MAX_CACHED_PRESENTATION_PAGES) {
+    let evicted = false
+    for (const key of pageStates.keys()) {
+      if (key === activeTrackSid) continue
+      pageStates.delete(key)
+      evicted = true
+      break
+    }
+    if (!evicted) break
+  }
+}
+
+const countPresentationItems = (pageStates) => {
+  let total = 0
+  for (const snapshot of pageStates.values()) {
+    total += snapshot?.items?.length ?? 0
+  }
+  return total
+}
+
+const enforcePresentationItemBudget = (
+  pageStates,
+  activeTrackSid = null,
+  activeItemCount = 0,
+) => {
+  let total = activeItemCount + countPresentationItems(pageStates)
+  while (total > MAX_TOTAL_PRESENTATION_ITEMS) {
+    let evicted = false
+    for (const [key, snapshot] of pageStates.entries()) {
+      if (key === activeTrackSid) continue
+      const items = snapshot?.items ?? []
+      if (items.length === 0) continue
+      pageStates.set(key, {
+        ...snapshot,
+        items: items.slice(1),
+      })
+      total -= 1
+      evicted = true
+      break
+    }
+    if (!evicted) break
+  }
+}
+
+export const storePresentationPageSnapshot = (
+  pageStates,
+  trackSid,
+  snapshot = {},
+  { activeTrackSid = null, activeItemCount = 0 } = {},
+) => {
+  if (!pageStates || !trackSid) return
+  const previous = pageStates.get(trackSid)
+  pageStates.set(trackSid, {
+    trackSid,
+    items: snapshot.items ?? [],
+    liveStrokes: snapshot.liveStrokes ?? {},
+    presenterLocked: Boolean(snapshot.presenterLocked),
+    history: snapshot.history ?? previous?.history ?? createAnnotationHistory(),
+  })
+  enforcePresentationPageBudget(pageStates, activeTrackSid)
+  enforcePresentationItemBudget(pageStates, activeTrackSid, activeItemCount)
+}
+
+export const createStateFromCachedPresentationPage = (trackSid, cached) =>
+  cached
+    ? {
+        ...createAnnotationState(trackSid),
+        items: cached.items ?? [],
+        liveStrokes: cached.liveStrokes ?? {},
+        presenterLocked: Boolean(cached.presenterLocked),
+      }
+    : createAnnotationState(trackSid)
 
 /** A committed item becomes undoable and invalidates the redo branch. */
 export const recordAnnotationHistoryCommit = (history, item) => {
@@ -540,11 +621,114 @@ export const resolveSyncRequestResponse = ({
   isPrimary = false,
   isPresenter = false,
   isHost = false,
+  isCoHost = false,
 } = {}) => {
   if (!isPrimary) return "ignore"
   if (isPresenter) return "snapshot"
-  if (isHost) return "fallback"
+  if (isHost || isCoHost) return "fallback"
   return "ignore"
+}
+
+export const resolvePacketTargetTrackSid = (packet) => {
+  if (!packet || typeof packet !== "object") return null
+  if (
+    typeof packet.surfaceKey === "string" &&
+    SURFACE_KEY_RE.test(packet.surfaceKey)
+  ) {
+    return packet.surfaceKey
+  }
+  if (
+    typeof packet.trackSid === "string" &&
+    SURFACE_KEY_RE.test(packet.trackSid)
+  ) {
+    return packet.trackSid
+  }
+  return typeof packet.trackSid === "string" ? packet.trackSid : null
+}
+
+const SIBLING_COMMITTED_PACKET_TYPES = new Set([
+  "stroke-end",
+  "shape-commit",
+  "text-commit",
+  "undo",
+  "redo",
+  "erase",
+  "clear",
+  "presenter-lock",
+  "sync-snap",
+])
+
+const applySiblingPresentationPacket = (
+  pageStates,
+  syncBuffers,
+  siblingKey,
+  packet,
+  {
+    now = Date.now(),
+    senderAuthorId,
+    senderAuthorName,
+    senderCanModerate,
+    memberDrawAllowed,
+    activeTrackSid = null,
+    activeItemCount = 0,
+  } = {},
+) => {
+  if (!SIBLING_COMMITTED_PACKET_TYPES.has(packet.t)) {
+    return { applied: false, buffers: syncBuffers }
+  }
+
+  if (packet.t === "sync-snap") {
+    const handled = handleAnnotationSyncSnapshot(
+      syncBuffers,
+      packet,
+      senderCanModerate,
+    )
+    if (!handled) return { applied: false, buffers: syncBuffers }
+    if (!handled.result.complete) {
+      return { applied: false, buffers: handled.buffers }
+    }
+    const cached = pageStates.get(siblingKey)
+    const baseState = createStateFromCachedPresentationPage(siblingKey, cached)
+    const nextState = applySyncSnapshotToState(baseState, handled.result)
+    storePresentationPageSnapshot(
+      pageStates,
+      siblingKey,
+      {
+        items: nextState.items,
+        liveStrokes: nextState.liveStrokes,
+        presenterLocked: nextState.presenterLocked,
+        history: cached?.history,
+      },
+      { activeTrackSid, activeItemCount },
+    )
+    return { applied: true, buffers: handled.buffers }
+  }
+
+  const cached = pageStates.get(siblingKey)
+  const baseState = createStateFromCachedPresentationPage(siblingKey, cached)
+  const normalized = { ...packet, trackSid: siblingKey }
+  const nextState = applyAnnotationPacketToState(baseState, normalized, {
+    now,
+    senderAuthorId,
+    senderAuthorName,
+    senderCanModerate,
+    memberDrawAllowed,
+  })
+  if (nextState === baseState) {
+    return { applied: false, buffers: syncBuffers }
+  }
+  storePresentationPageSnapshot(
+    pageStates,
+    siblingKey,
+    {
+      items: nextState.items,
+      liveStrokes: nextState.liveStrokes,
+      presenterLocked: nextState.presenterLocked,
+      history: cached?.history,
+    },
+    { activeTrackSid, activeItemCount },
+  )
+  return { applied: true, buffers: syncBuffers }
 }
 
 const pointCoordinates = (point) =>
@@ -582,25 +766,22 @@ const resolveAuthorName = (current) => current?.authorName || "Guest"
 export const useScreenAnnotation = ({
   room = null,
   screenTrackSid = null,
+  surfaceKey = null,
+  presentationId = null,
   enabled = true,
   isPrimary = false,
   isHost = false,
   isPresenter = false,
   coHost = null,
+  coHostCanModerate = false,
   accountId = null,
   authorName = "",
   allowAnnotation = true,
   moderatorAccountIds = [],
 } = {}) => {
-  const trackSid = screenTrackSid ?? null
+  const trackSid = surfaceKey || screenTrackSid || null
+  const activePresentationId = presentationId ?? null
   const [state, setState] = useState(() => createAnnotationState(trackSid))
-
-  // Stopping the share, or the presenter switching to another track, wipes
-  // every stroke on every client. Old strokes never leak into a new share.
-  // Adjusting state during render is React's sanctioned prop-change pattern.
-  if (state.trackSid !== trackSid) {
-    setState(createAnnotationState(trackSid))
-  }
 
   const stateRef = useRef(state)
   const latestRef = useRef({})
@@ -608,9 +789,14 @@ export const useScreenAnnotation = ({
   const lastSyncSnapAtRef = useRef(0)
   const fallbackTimerRef = useRef(null)
   const snapshotTimerRef = useRef(null)
+  const pendingSnapshotScopeRef = useRef(null)
   const strokeRef = useRef(null)
   const shapeRef = useRef(null)
   const historyRef = useRef(createAnnotationHistory())
+  const pageStatesRef = useRef(new Map())
+  const activePresentationIdRef = useRef(activePresentationId)
+  const renderedTrackSidRef = useRef(trackSid)
+  const renderedPresentationIdRef = useRef(activePresentationId)
   const laserRef = useRef({
     lastSentAt: 0,
     pending: null,
@@ -631,12 +817,16 @@ export const useScreenAnnotation = ({
 
   useEffect(() => {
     stateRef.current = state
+    activePresentationIdRef.current = activePresentationId
     latestRef.current = {
       room,
       trackSid,
+      presentationId: activePresentationId,
       isHost,
       isPresenter,
       isPrimary,
+      coHostCanModerate,
+      isCoHostModerator: permissions.isCoHostModerator,
       accountId,
       authorName,
       moderatorAccountIds,
@@ -647,10 +837,90 @@ export const useScreenAnnotation = ({
   })
 
   // Stopping the share, or the presenter switching to another track, wipes
-  // every stroke on every client. Old strokes never leak into a new share.
+  // every stroke on every client. Within one presentation, changing page
+  // snapshots the outgoing page and restores the incoming page from the
+  // bounded in-memory cache instead.
   useEffect(() => {
-    syncBuffersRef.current = createAnnotationSyncBuffers()
+    const previousRenderedTrackSid = renderedTrackSidRef.current
+    const previousRenderedPresentationId = renderedPresentationIdRef.current
+    if (
+      previousRenderedTrackSid === trackSid &&
+      previousRenderedPresentationId === activePresentationId
+    ) {
+      return
+    }
+    renderedTrackSidRef.current = trackSid
+    renderedPresentationIdRef.current = activePresentationId
+    const presentationChanged =
+      previousRenderedPresentationId !== activePresentationId
+    const currentState = stateRef.current
+    let nextState = null
+
+    if (presentationChanged) {
+      pageStatesRef.current.clear()
+      syncBuffersRef.current = createAnnotationSyncBuffers()
+      historyRef.current = createAnnotationHistory()
+      nextState = createAnnotationState(trackSid)
+      stateRef.current = nextState
+    } else if (
+      activePresentationId != null &&
+      previousRenderedTrackSid !== trackSid &&
+      previousRenderedTrackSid != null
+    ) {
+      if (currentState.trackSid === previousRenderedTrackSid) {
+        storePresentationPageSnapshot(
+          pageStatesRef.current,
+          previousRenderedTrackSid,
+          {
+            items: currentState.items,
+            liveStrokes: currentState.liveStrokes,
+            presenterLocked: currentState.presenterLocked,
+            history: historyRef.current,
+          },
+          { activeTrackSid: trackSid },
+        )
+      }
+      const cached = trackSid
+        ? pageStatesRef.current.get(trackSid)
+        : null
+      if (cached && trackSid) pageStatesRef.current.delete(trackSid)
+      nextState = createStateFromCachedPresentationPage(
+        trackSid,
+        cached,
+      )
+      historyRef.current = cached?.history ?? createAnnotationHistory()
+      enforcePresentationPageBudget(pageStatesRef.current, trackSid)
+      enforcePresentationItemBudget(
+        pageStatesRef.current,
+        trackSid,
+        nextState.items.length,
+      )
+      stateRef.current = nextState
+    } else if (currentState.trackSid !== trackSid) {
+      if (activePresentationId == null) {
+        pageStatesRef.current.clear()
+      }
+      syncBuffersRef.current = createAnnotationSyncBuffers()
+      historyRef.current = createAnnotationHistory()
+      nextState = createAnnotationState(trackSid)
+      stateRef.current = nextState
+    }
+
+    if (!nextState) return undefined
+    let cancelled = false
+    const pendingState = nextState
+    queueMicrotask(() => {
+      if (!cancelled) setState(pendingState)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [trackSid, activePresentationId])
+
+  // Timers and transient draft pointers never survive a track/page change.
+  useEffect(() => {
     lastSyncSnapAtRef.current = 0
+    pendingSnapshotScopeRef.current = null
     if (fallbackTimerRef.current) {
       clearTimeout(fallbackTimerRef.current)
       fallbackTimerRef.current = null
@@ -669,8 +939,7 @@ export const useScreenAnnotation = ({
       trackSid: null,
     }
     shapeRef.current = null
-    historyRef.current = createAnnotationHistory()
-  }, [trackSid])
+  }, [trackSid, activePresentationId])
 
   const publishPacket = useCallback((packet, reliable) => {
     const current = latestRef.current
@@ -681,7 +950,7 @@ export const useScreenAnnotation = ({
       const encoded = encodeAnnotationPacket({
         ...packet,
         v: 1,
-        trackSid: current.trackSid,
+        trackSid: packet?.trackSid || current.trackSid,
       })
       const result = local.publishData(encoded, {
         topic: ANNOTATION_TOPIC,
@@ -719,12 +988,19 @@ export const useScreenAnnotation = ({
     [publishPacket],
   )
 
-  const sendSnapshot = useCallback(() => {
+  const sendSnapshot = useCallback((scope = "page") => {
+    if (scope === "presentation") {
+      pendingSnapshotScopeRef.current = "presentation"
+    } else if (!pendingSnapshotScopeRef.current) {
+      pendingSnapshotScopeRef.current = "page"
+    }
     // Multiple viewer tiles may mount and ask at the same instant; coalesce
     // them into one snapshot per 300 ms window for this track.
     if (snapshotTimerRef.current) return
     snapshotTimerRef.current = setTimeout(() => {
       snapshotTimerRef.current = null
+      const requestedScope = pendingSnapshotScopeRef.current || "page"
+      pendingSnapshotScopeRef.current = null
       const current = latestRef.current
       if (!current.trackSid) return
       const chunks = buildSyncSnapshotChunks({
@@ -734,6 +1010,49 @@ export const useScreenAnnotation = ({
         presenterLocked: stateRef.current.presenterLocked,
       })
       chunks.forEach((chunk) => publishPacket(chunk, true))
+
+      if (requestedScope !== "presentation") return
+      const activePresentationId = latestRef.current.presentationId
+      if (!activePresentationId) return
+      let remainingChunks = MAX_SYNC_CHUNKS - chunks.length
+      if (remainingChunks <= 0) return
+
+      const siblingPages = []
+      for (const [key, snapshot] of pageStatesRef.current.entries()) {
+        if (key === current.trackSid || !snapshot) continue
+        const parsed = parseSurfaceKey(key)
+        if (
+          !parsed ||
+          parsed.kind !== "presentation" ||
+          parsed.presentationId !== activePresentationId
+        ) {
+          continue
+        }
+        if (
+          (snapshot.items?.length ?? 0) === 0 &&
+          !snapshot.presenterLocked
+        ) {
+          continue
+        }
+        siblingPages.push({ key, parsed, snapshot })
+      }
+      siblingPages.sort(
+        (a, b) => a.parsed.pageIndex - b.parsed.pageIndex,
+      )
+
+      for (const { key, snapshot } of siblingPages) {
+        if (remainingChunks <= 0) break
+        const siblingChunks = buildSyncSnapshotChunks({
+          trackSid: key,
+          items: snapshot.items ?? [],
+          snapId: createSnapshotId(),
+          presenterLocked: Boolean(snapshot.presenterLocked),
+        })
+        if (siblingChunks.length === 0) continue
+        if (siblingChunks.length > remainingChunks) break
+        siblingChunks.forEach((chunk) => publishPacket(chunk, true))
+        remainingChunks -= siblingChunks.length
+      }
     }, 300)
   }, [publishPacket])
 
@@ -748,7 +1067,9 @@ export const useScreenAnnotation = ({
       if (topic !== ANNOTATION_TOPIC) return
       if (participant && isExternalAiAgent(participant)) return
       const packet = decodeAnnotationPacket(payload)
-      if (!packet || packet.trackSid !== trackSid) return
+      if (!packet) return
+      const packetTarget = resolvePacketTargetTrackSid(packet)
+      if (packetTarget == null) return
 
       // Resolve the sender before interpreting any control packet: late-joiner
       // snapshots and presenter locks are moderator-only.
@@ -763,11 +1084,63 @@ export const useScreenAnnotation = ({
       if (senderAuthorId == null) return
       const senderAuthorName = participantAuthorName(participant)
 
-      if (packet.t === "sync-req") {
+      if (packetTarget !== trackSid) {
+        if (!activePresentationId) return
+        const candidateKey =
+          typeof packet.surfaceKey === "string" &&
+          SURFACE_KEY_RE.test(packet.surfaceKey)
+            ? packet.surfaceKey
+            : typeof packet.trackSid === "string" &&
+                SURFACE_KEY_RE.test(packet.trackSid)
+              ? packet.trackSid
+              : null
+        const parsed = parseSurfaceKey(candidateKey)
+        if (
+          !parsed ||
+          parsed.kind !== "presentation" ||
+          parsed.presentationId !== activePresentationId
+        ) {
+          return
+        }
+        const siblingKey = buildPresentationSurfaceKey(
+          parsed.presentationId,
+          parsed.pageIndex,
+        )
+        if (!siblingKey || siblingKey === trackSid) return
+        const outcome = applySiblingPresentationPacket(
+          pageStatesRef.current,
+          syncBuffersRef.current,
+          siblingKey,
+          packet,
+          {
+            senderAuthorId,
+            senderAuthorName,
+            senderCanModerate,
+            memberDrawAllowed: latestRef.current.memberDrawAllowed,
+            activeTrackSid: trackSid,
+            activeItemCount: stateRef.current?.items?.length ?? 0,
+          },
+        )
+        syncBuffersRef.current = outcome.buffers
+        return
+      }
+
+      const activePacket =
+        packet.trackSid === trackSid ? packet : { ...packet, trackSid }
+
+      if (activePacket.t === "sync-req") {
         const requestedAt = Date.now()
-        const response = resolveSyncRequestResponse(latestRef.current)
+        const response = resolveSyncRequestResponse({
+          ...latestRef.current,
+          isCoHost: Boolean(
+            latestRef.current.coHostCanModerate ||
+              latestRef.current.isCoHostModerator,
+          ),
+        })
+        const scope =
+          activePacket.scope === "presentation" ? "presentation" : "page"
         if (response === "snapshot") {
-          sendSnapshotRef.current()
+          sendSnapshotRef.current(scope)
           return
         }
         if (response !== "fallback") return
@@ -775,15 +1148,15 @@ export const useScreenAnnotation = ({
         fallbackTimerRef.current = setTimeout(() => {
           fallbackTimerRef.current = null
           if (lastSyncSnapAtRef.current >= requestedAt) return
-          sendSnapshotRef.current()
+          sendSnapshotRef.current(scope)
         }, SYNC_REQUEST_FALLBACK_MS)
         return
       }
 
-      if (packet.t === "sync-snap") {
+      if (activePacket.t === "sync-snap") {
         const handled = handleAnnotationSyncSnapshot(
           syncBuffersRef.current,
-          packet,
+          activePacket,
           senderCanModerate,
         )
         if (!handled) return
@@ -801,7 +1174,7 @@ export const useScreenAnnotation = ({
       }
 
       setState((prev) =>
-        applyAnnotationPacketToState(prev, packet, {
+        applyAnnotationPacketToState(prev, activePacket, {
           now: Date.now(),
           senderAuthorId,
           senderAuthorName,
@@ -819,7 +1192,7 @@ export const useScreenAnnotation = ({
         fallbackTimerRef.current = null
       }
     }
-  }, [room, enabled, trackSid])
+  }, [room, enabled, trackSid, activePresentationId])
 
   // Late joiner: every tile asks once (main + read-only copies each need the
   // existing store). The presenter answers first; the host falls back after
@@ -1452,6 +1825,58 @@ export const useScreenAnnotation = ({
     [publishPacket, setState],
   )
 
+  const getAnnotatedPageIndexes = useCallback(() => {
+    const activeId = latestRef.current.presentationId
+    if (!activeId) return []
+    const indexes = new Set()
+    const activeState = stateRef.current
+    const activeParsed = parseSurfaceKey(activeState?.trackSid)
+    if (
+      activeParsed?.kind === "presentation" &&
+      activeParsed.presentationId === activeId &&
+      ((activeState?.items?.length ?? 0) > 0 || activeState?.presenterLocked)
+    ) {
+      indexes.add(activeParsed.pageIndex)
+    }
+    for (const [key, cached] of pageStatesRef.current.entries()) {
+      if (!cached) continue
+      if ((cached.items?.length ?? 0) === 0 && !cached.presenterLocked) continue
+      const parsed = parseSurfaceKey(key)
+      if (
+        parsed?.kind === "presentation" &&
+        parsed.presentationId === activeId
+      ) {
+        indexes.add(parsed.pageIndex)
+      }
+    }
+    return [...indexes].sort((a, b) => a - b)
+  }, [])
+
+  const getPresentationPageCount = useCallback(
+    () => getAnnotatedPageIndexes().length,
+    [getAnnotatedPageIndexes],
+  )
+
+  const requestSync = useCallback(
+    (scope = "page") => {
+      const current = latestRef.current
+      if (!current.trackSid) return false
+      const normalizedScope = scope === "presentation" ? "presentation" : "page"
+      return publishPacket(
+        buildSyncRequestPacket({
+          trackSid: current.trackSid,
+          requesterId:
+            current.accountId != null
+              ? String(current.accountId)
+              : "anonymous-annotation",
+          scope: normalizedScope,
+        }),
+        true,
+      )
+    },
+    [publishPacket],
+  )
+
   return {
     trackSid,
     items: state.items,
@@ -1477,6 +1902,9 @@ export const useScreenAnnotation = ({
     clearScope,
     clearMine,
     applyLocalPacket,
+    requestSync,
+    getPresentationPageCount,
+    getAnnotatedPageIndexes,
     authorId: accountId === null || accountId === undefined ? "anonymous" : String(accountId),
     authorName: authorName || "Guest",
   }

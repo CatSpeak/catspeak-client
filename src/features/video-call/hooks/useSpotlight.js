@@ -2,14 +2,18 @@ import { useState, useMemo, useCallback } from "react"
 import { useGame } from "@/features/games/context/GameContext"
 
 export const GAME_SPOTLIGHT_TYPE = "game"
+export const PRESENTATION_SPOTLIGHT_TYPE = "presentation"
 
 const GAME_SPOTLIGHT_ITEM = Object.freeze({ type: GAME_SPOTLIGHT_TYPE })
+export const PRESENTATION_SPOTLIGHT_ITEM = Object.freeze({
+  type: PRESENTATION_SPOTLIGHT_TYPE,
+})
 
 const getScreenTrackKey = (trackRef) =>
   trackRef?.publication?.trackSid ?? trackRef?.participant?.identity ?? null
 
 export const useSpotlight = (screenShareTracks, participants, options = {}) => {
-  const { layoutMode = "auto" } = options ?? {}
+  const { layoutMode = "auto", isPresentationActive = false } = options ?? {}
   const isGridMode = layoutMode === "grid"
 
   const [spotlightState, setSpotlightState] = useState({
@@ -21,7 +25,7 @@ export const useSpotlight = (screenShareTracks, participants, options = {}) => {
   const isGameActive = gameState !== "idle" && !!gameType
 
   // Synchronously reconcile screen-share auto-spotlight and departed tracks/participants
-  if (!isGameActive) {
+  if (!isGameActive && !isPresentationActive) {
     const hasTracks = Boolean(screenShareTracks && screenShareTracks.length > 0)
 
     if (!hasTracks && autoSpottedKeys.length > 0) {
@@ -44,6 +48,8 @@ export const useSpotlight = (screenShareTracks, participants, options = {}) => {
         prior: prev.item?.type !== "screen" ? prev.item : prev.prior,
       }))
     } else if (spotlightState.item?.type === GAME_SPOTLIGHT_TYPE) {
+      setSpotlightState({ item: null, prior: null })
+    } else if (spotlightState.item?.type === PRESENTATION_SPOTLIGHT_TYPE) {
       setSpotlightState({ item: null, prior: null })
     } else if (spotlightState.item?.type === "screen") {
       const currentKey = getScreenTrackKey(spotlightState.item.trackRef)
@@ -73,9 +79,11 @@ export const useSpotlight = (screenShareTracks, participants, options = {}) => {
 
   const spotlightItem = useMemo(() => {
     if (isGameActive) return GAME_SPOTLIGHT_ITEM
+    if (isPresentationActive) return PRESENTATION_SPOTLIGHT_ITEM
     if (spotlightState.item?.type === GAME_SPOTLIGHT_TYPE) return null
+    if (spotlightState.item?.type === PRESENTATION_SPOTLIGHT_TYPE) return null
     return spotlightState.item
-  }, [isGameActive, spotlightState.item])
+  }, [isGameActive, isPresentationActive, spotlightState.item])
 
   const setSpotlightItem = useCallback((next) => {
     setSpotlightState((prev) => ({
@@ -89,6 +97,7 @@ export const useSpotlight = (screenShareTracks, participants, options = {}) => {
       if (!item) return
       // When a game is active, keep the Game pinned as the primary spotlight item
       if (isGameActive) return
+      if (isPresentationActive) return
 
       if (item.type === GAME_SPOTLIGHT_TYPE) {
         setSpotlightState({ item: GAME_SPOTLIGHT_ITEM, prior: null })
@@ -113,7 +122,7 @@ export const useSpotlight = (screenShareTracks, participants, options = {}) => {
       }
       setSpotlightState({ item, prior: null })
     },
-    [isGameActive, spotlightItem],
+    [isGameActive, isPresentationActive, spotlightItem],
   )
 
   return {

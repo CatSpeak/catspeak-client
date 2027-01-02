@@ -36,6 +36,8 @@ import SyncedYouTubePlayer from "@/features/video-call/components/SyncedYouTubeP
 import MediaParticipantStrip from "@/features/video-call/components/MediaParticipantStrip"
 import WatchTogetherToolbar from "@/features/video-call/components/WatchTogetherToolbar"
 import WatchTogetherPanel from "@/features/video-call/components/WatchTogetherPanel"
+import PresentationPickerModal from "@/features/video-call/components/presentation/PresentationPickerModal"
+import PresentationTakeoverModal from "@/features/video-call/components/presentation/PresentationTakeoverModal"
 import BreakoutBanner from "@/features/video-call/components/breakout-rooms/active/BreakoutBanner"
 import BreakoutSidebarPanel from "@/features/video-call/components/breakout-rooms/BreakoutSidebarPanel"
 import SpeakingTimeBalancePanel from "@/features/video-call/components/SpeakingTimeBalancePanel"
@@ -59,6 +61,22 @@ import { useMediaQuery } from "@/shared/hooks/useMediaQuery"
 const VideoCallRoomContent = () => {
   const { t } = useLanguage()
   const {
+    // Presentation stage (Slice 5C2)
+    showPresentationPicker,
+    setShowPresentationPicker,
+    presentationClassId,
+    isClassRoom,
+    isTeacher,
+    isPresentationUploading,
+    isPresentationPreparing,
+    presentationUploadError,
+    clearPresentationUploadError,
+    uploadAndStartPresentation,
+    startPresentationFromMaterial,
+    presentationTakeoverRequest,
+    confirmPresentationTakeover,
+    cancelPresentationTakeover,
+    isPresentationBusy,
     showChat,
     showParticipants,
     showLayout,
@@ -565,6 +583,29 @@ const VideoCallRoomContent = () => {
             isStopping={isStoppingMedia}
             onStart={handleStartWatchTogether}
             onStop={handleStopWatchTogether}
+          />
+          <PresentationPickerModal
+            isOpen={Boolean(showPresentationPicker)}
+            onClose={() => setShowPresentationPicker?.(false)}
+            classId={presentationClassId}
+            isClassRoom={Boolean(isClassRoom)}
+            isTeacher={Boolean(isTeacher)}
+            isUploading={Boolean(isPresentationUploading)}
+            isPreparing={Boolean(isPresentationPreparing)}
+            uploadError={presentationUploadError}
+            onClearUploadError={clearPresentationUploadError}
+            onUploadFile={uploadAndStartPresentation}
+            onSelectMaterial={startPresentationFromMaterial}
+            t={t}
+          />
+          <PresentationTakeoverModal
+            isOpen={Boolean(presentationTakeoverRequest)}
+            reason={presentationTakeoverRequest?.reason}
+            presenterName={presentationTakeoverRequest?.presenterName}
+            isBusy={Boolean(isPresentationBusy)}
+            onConfirm={confirmPresentationTakeover}
+            onCancel={cancelPresentationTakeover}
+            t={t}
           />
           {/* AI Room subtitles — only show in AI rooms when enabled */}
           {isAISession && showCC && <SubtitleOverlay />}

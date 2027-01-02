@@ -29,7 +29,18 @@ import {
   removeAnnotationItems,
   validateAnnotationItem,
   validateAnnotationPacket,
+  buildScreenSurfaceKey,
+  buildPresentationSurfaceKey,
+  parseSurfaceKey,
+  resolvePacketSurfaceKey,
 } from "./annotationProtocol.js"
+import {
+  PRESENTATION_SYNC_TOPIC,
+  buildPresentationSyncPacket,
+  decodePresentationSyncPacket,
+  encodePresentationSyncPacket,
+  validatePresentationSyncPacket,
+} from "./presentationSyncProtocol.js"
 
 const TRACK = "TR_screen_1"
 
@@ -584,5 +595,179 @@ describe("sync snapshot chunking", () => {
     }
     const result = reassembleSyncChunk(buffers, chunk)
     expect(result.complete).toBe(false)
+  })
+})
+
+describe("presentation surface keys", () => {
+  test("buildScreenSurfaceKey validates and prefixes screen tracks", () => {
+    expect(buildScreenSurfaceKey("TR_screen_1")).toBe("screen:TR_screen_1")
+    expect(buildScreenSurfaceKey("")).toBeNull()
+    expect(buildScreenSurfaceKey("TR screen")).toBeNull()
+    expect(buildScreenSurfaceKey("a".repeat(241))).toBeNull()
+    expect(buildScreenSurfaceKey(null)).toBeNull()
+  })
+
+  test("buildPresentationSurfaceKey enforces id and page bounds", () => {
+    expect(buildPresentationSurfaceKey("p1", 1)).toBe("pres:p1:p1")
+    expect(buildPresentationSurfaceKey("p1", 9999)).toBe("pres:p1:p9999")
+    expect(buildPresentationSurfaceKey("p1", 0)).toBeNull()
+    expect(buildPresentationSurfaceKey("p1", 10000)).toBeNull()
+    expect(buildPresentationSurfaceKey("p1", 1.5)).toBeNull()
+    expect(buildPresentationSurfaceKey("bad id", 1)).toBeNull()
+    expect(buildPresentationSurfaceKey("bad:id", 1)).toBeNull()
+    expect(buildPresentationSurfaceKey("", 1)).toBeNull()
+    expect(buildPresentationSurfaceKey(null, 1)).toBeNull()
+  })
+
+  test("parseSurfaceKey round-trips screen and presentation keys", () => {
+    expect(parseSurfaceKey("screen:TR_screen_1")).toEqual({
+      kind: "screen",
+      trackSid: "TR_screen_1",
+    })
+    expect(parseSurfaceKey("pres:p1:p12")).toEqual({
+      kind: "presentation",
+      presentationId: "p1",
+      pageIndex: 12,
+    })
+    expect(parseSurfaceKey("pres:p1:p0")).toBeNull()
+    expect(parseSurfaceKey("screen:")).toBeNull()
+    expect(parseSurfaceKey("")).toBeNull()
+    expect(parseSurfaceKey(null)).toBeNull()
+  })
+
+  test("resolvePacketSurfaceKey keeps v1 compatibility and prefers pres keys", () => {
+    expect(resolvePacketSurfaceKey({ trackSid: "TR_legacy" })).toBe(
+      "screen:TR_legacy",
+    )
+    expect(
+      resolvePacketSurfaceKey({
+        trackSid: "TR_legacy",
+        surfaceKey: "pres:p1:p3",
+      }),
+    ).toBe("pres:p1:p3")
+    expect(resolvePacketSurfaceKey({ trackSid: "pres:p1:p3" })).toBe(
+      "pres:p1:p3",
+    )
+    expect(
+      resolvePacketSurfaceKey({ trackSid: "TR_legacy", surfaceKey: "bad key" }),
+    ).toBe("screen:TR_legacy")
+    expect(resolvePacketSurfaceKey(null)).toBeNull()
+  })
+})
+
+describe("sync-req scope and legacy packet compatibility", () => {
+  test("accepts optional page/presentation scope and rejects invalid scope", () => {
+    const scopedPage = buildSyncRequestPacket({
+      trackSid: "pres:p1:p2",
+      requesterId: "42",
+      scope: "page",
+    })
+    expect(scopedPage).toMatchObject({
+      surfaceKey: "pres:p1:p2",
+      scope: "page",
+    })
+    expect(validateAnnotationPacket(scopedPage).scope).toBe("page")
+
+    const scopedPresentation = buildSyncRequestPacket({
+      trackSid: "pres:p1:p2",
+      requesterId: "42",
+      scope: "presentation",
+    })
+    expect(validateAnnotationPacket(scopedPresentation).scope).toBe(
+      "presentation",
+    )
+
+    const unscoped = buildSyncRequestPacket({
+      trackSid: "TR_screen_1",
+      requesterId: "42",
+    })
+    expect(unscoped.scope).toBeUndefined()
+    expect(validateAnnotationPacket(unscoped).scope).toBeUndefined()
+
+    expect(
+      validateAnnotationPacket({
+        ...unscoped,
+        scope: "bogus",
+      }),
+    ).toBeNull()
+  })
+
+  test("v1 packets omit surfaceKey on bare tracks and include it on pres keys", () => {
+    const bare = buildStrokeEndPacket({
+      trackSid: "TR_screen_1",
+      item: makeStrokeItem("s1"),
+    })
+    expect(bare.surfaceKey).toBeUndefined()
+    expect(validateAnnotationPacket(bare).surfaceKey).toBeUndefined()
+
+    const presentation = buildStrokeEndPacket({
+      trackSid: "pres:p1:p2",
+      item: makeStrokeItem("s2"),
+    })
+    expect(presentation.surfaceKey).toBe("pres:p1:p2")
+    expect(validateAnnotationPacket(presentation).surfaceKey).toBe("pres:p1:p2")
+
+    expect(
+      validateAnnotationPacket({ ...bare, surfaceKey: "bad key" }),
+    ).toBeNull()
+  })
+})
+
+describe("presentationSyncProtocol", () => {
+  test("uses the presentation-sync topic and round-trips page changes", () => {
+    expect(PRESENTATION_SYNC_TOPIC).toBe("presentation-sync")
+    const packet = buildPresentationSyncPacket({
+      type: "page-change",
+      sessionId: 7,
+      presentationId: "p1",
+      currentPage: 3,
+      pageCount: 10,
+      updatedAt: 1700000000000,
+    })
+    const encoded = encodePresentationSyncPacket(packet)
+    expect(encoded).toBeInstanceOf(Uint8Array)
+    expect(decodePresentationSyncPacket(encoded)).toEqual(packet)
+    expect(decodePresentationSyncPacket(encoded.buffer)).toEqual(packet)
+  })
+
+  test("supports state-changed close packets without a presentation id", () => {
+    const packet = buildPresentationSyncPacket({
+      type: "state-changed",
+      sessionId: 9,
+      presentationId: null,
+      currentPage: 0,
+      pageCount: 0,
+      updatedAt: 123,
+    })
+    expect(decodePresentationSyncPacket(packet)).toEqual(packet)
+  })
+
+  test("rejects invalid versions and session ids", () => {
+    const valid = buildPresentationSyncPacket({
+      type: "page-change",
+      sessionId: 5,
+      presentationId: "p1",
+      currentPage: 1,
+      pageCount: 4,
+      updatedAt: 1,
+    })
+    expect(validatePresentationSyncPacket({ ...valid, v: 2 })).toBeNull()
+    expect(validatePresentationSyncPacket({ ...valid, sessionId: 0 })).toBeNull()
+    expect(
+      validatePresentationSyncPacket({ ...valid, sessionId: "5" }),
+    ).toBeNull()
+    expect(
+      validatePresentationSyncPacket({ ...valid, sessionId: 1.5 }),
+    ).toBeNull()
+    expect(decodePresentationSyncPacket({ ...valid, v: 99 })).toBeNull()
+    expect(() =>
+      encodePresentationSyncPacket({ ...valid, sessionId: -1 }),
+    ).toThrow()
+  })
+
+  test("rejects oversized payloads above 4096 bytes", () => {
+    const padded = " ".repeat(4096) + JSON.stringify({ v: 1 })
+    expect(decodePresentationSyncPacket(padded)).toBeNull()
+    expect(decodePresentationSyncPacket(new Uint8Array(5000))).toBeNull()
   })
 })
