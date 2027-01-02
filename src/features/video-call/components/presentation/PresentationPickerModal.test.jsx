@@ -100,13 +100,15 @@ describe("PresentationPickerModal", () => {
     expect(tabLabels(container)).toEqual(["Personal materials", "Upload file"])
   })
 
-  it("shows only the upload tab for members", async () => {
+  it("hides the tab bar and shows the upload dropzone directly for members", async () => {
     const { container } = await mountModal({
       isTeacher: false,
       isClassRoom: true,
       classId: 5,
     })
-    expect(tabLabels(container)).toEqual(["Upload file"])
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
+    expect(tabLabels(container)).toEqual([])
+    expect(container.querySelector('input[type="file"]')).toBeTruthy()
   })
 
   it("rejects invalid extensions and files over 50 MB on the client", async () => {

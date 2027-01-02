@@ -348,35 +348,37 @@ const PresentationPickerModal = ({
           </button>
         </div>
 
-        <div
-          role="tablist"
-          aria-label={copy.title || "Present slides"}
-          className="flex gap-1 border-b border-slate-200 bg-slate-50/80 px-5 pt-3 dark:border-white/10 dark:bg-neutral-950/40"
-        >
-          {tabs.map((tab) => {
-            const selected = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setActiveTab(tab.id)
-                  setLocalValidationError(null)
-                  onClearUploadError?.()
-                }}
-                className={`min-h-[44px] rounded-t-xl border-b-2 px-4 text-sm font-semibold transition-colors ${
-                  selected
-                    ? "border-cath-red-700 bg-white text-cath-red-700 dark:border-red-400 dark:bg-neutral-900 dark:text-red-300"
-                    : "border-transparent text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
+        {tabs.length > 1 && (
+          <div
+            role="tablist"
+            aria-label={copy.title || "Present slides"}
+            className="flex gap-1 border-b border-slate-200 bg-slate-50/80 px-5 pt-3 dark:border-white/10 dark:bg-neutral-950/40"
+          >
+            {tabs.map((tab) => {
+              const selected = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setActiveTab(tab.id)
+                    setLocalValidationError(null)
+                    onClearUploadError?.()
+                  }}
+                  className={`min-h-[44px] rounded-t-xl border-b-2 px-4 text-sm font-semibold transition-colors ${
+                    selected
+                      ? "border-cath-red-700 bg-white text-cath-red-700 dark:border-red-400 dark:bg-neutral-900 dark:text-red-300"
+                      : "border-transparent text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         <div className="space-y-4 p-5">
           {displayedError && (
