@@ -24,9 +24,12 @@ export const syncDocumentPipTheme = (pipWin) => {
   pipDoc.body.className = document.body.className
 
   const isDark = mainRoot.classList.contains("dark")
+  pipDoc.documentElement.style.height = "100%"
   pipDoc.body.style.backgroundColor = isDark ? DARK_BG : LIGHT_BG
+  pipDoc.body.style.height = "100%"
   pipDoc.body.style.margin = "0"
   pipDoc.body.style.padding = "0"
+  pipDoc.body.style.overflow = "hidden"
 }
 
 /**
@@ -41,6 +44,7 @@ export const prepareDocumentPipWindow = (pipWin) => {
   if (!pipDoc?.documentElement) return
 
   syncDocumentPipTheme(pipWin)
+  pipDoc.title = document.title || "Catspeak"
 
   if (pipDoc.documentElement.dataset?.catspeakStylesInjected === "1") {
     return
@@ -52,7 +56,11 @@ export const prepareDocumentPipWindow = (pipWin) => {
     )
     styleElements.forEach((el) => {
       try {
-        pipDoc.head.appendChild(el.cloneNode(true))
+        const clone = el.cloneNode(true)
+        if (el.tagName === "LINK" && el.href) {
+          clone.setAttribute("href", el.href)
+        }
+        pipDoc.head.appendChild(clone)
       } catch {
         /* ignore stylesheet clone errors */
       }

@@ -104,8 +104,10 @@ describe("ISS-85: enterPiP never silently no-ops", () => {
     act(() => root.unmount())
     document.body.innerHTML = ""
     delete window.documentPictureInPicture
+    delete window.catspeakDesktop
     delete window.__pipWindow
     delete window.__activePipWindow
+    vi.restoreAllMocks()
   })
 
   const renderHook = async (
@@ -200,6 +202,56 @@ describe("ISS-85: enterPiP never silently no-ops", () => {
       t.rooms.videoCall.pipActivated,
       expect.any(Object),
     )
+  })
+
+  it("opens the Electron floating PiP window without navigating away and supports silent auto-PiP", async () => {
+    const pipWin = {
+      closed: false,
+      document: document.implementation.createHTMLDocument("pip"),
+    }
+    const focusMeeting = vi.fn().mockResolvedValue({ ok: true })
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(pipWin)
+    window.catspeakDesktop = {
+      isDesktop: true,
+      supportsWindowPiP: true,
+      focusMeeting,
+    }
+
+    const { actions } = await renderHook()
+    expect(actions.isPiPSupported).toBe(true)
+
+    await act(async () => {
+      const ok = await actions.enterPiP("/en/community", { silent: true })
+      expect(ok).toBe(true)
+    })
+
+    expect(openSpy).toHaveBeenCalledWith(
+      "about:blank",
+      "catspeak-pip",
+      "width=400,height=300",
+    )
+    expect(window.__activePipWindow).toBe(pipWin)
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "setPipTrigger",
+      payload: "manual",
+    })
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "setPipFallbackMode",
+      payload: false,
+    })
+    expect(dispatch).toHaveBeenCalledWith({ type: "setPiP", payload: true })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+
+    window.history.replaceState(null, "", "/en/meet/room-1")
+    act(() => {
+      actions.returnToCall()
+    })
+
+    expect(focusMeeting).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({ type: "setPiP", payload: false })
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it("auto-opens Document PiP silently without navigation or toast when screen share starts", async () => {

@@ -101,8 +101,10 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
     act(() => root.unmount())
     document.body.innerHTML = ""
     delete window.documentPictureInPicture
+    delete window.catspeakDesktop
     delete window.__activePipWindow
     delete window.__pipWindow
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -157,6 +159,36 @@ describe("ISS-85: premature Document PiP close falls back instead of returning s
       payload: true,
     })
     expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it("supports Electron window PiP without documentPictureInPicture, prepares styles, and returns once", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
+    delete window.documentPictureInPicture
+    window.catspeakDesktop = { isDesktop: true, supportsWindowPiP: true }
+
+    const desktopPipWin = makePipWindow()
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(desktopPipWin)
+
+    await renderPiP()
+
+    expect(openSpy).toHaveBeenCalledWith(
+      "about:blank",
+      "catspeak-pip",
+      "width=400,height=300",
+    )
+    expect(prepareDocumentPipWindow).toHaveBeenCalledWith(desktopPipWin)
+    expect(desktopPipWin.listeners.beforeunload).toBeTypeOf("function")
+    expect(desktopPipWin.listeners.pagehide).toBeTypeOf("function")
+
+    vi.setSystemTime(new Date("2026-01-01T00:00:02Z"))
+    desktopPipWin.closed = true
+    act(() => {
+      desktopPipWin.listeners.beforeunload()
+      desktopPipWin.listeners.pagehide()
+    })
+
+    expect(returnToCall).toHaveBeenCalledTimes(1)
   })
 
   it("resets silently via setPiP(false) without fallback/navigate/toast when auto-tab closes <500ms", async () => {

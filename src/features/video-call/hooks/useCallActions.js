@@ -17,6 +17,8 @@ import {
 } from "@/store/slices/videoCallSlice";
 import { getNavigate } from "./useNavigateRef";
 
+const DESKTOP_PIP_FRAME_NAME = "catspeak-pip";
+
 /**
  * All user-facing action handlers for a video call.
  *
@@ -185,7 +187,8 @@ export const useCallActions = ({
       return false
     }
     return Boolean(
-      document.pictureInPictureEnabled ||
+      window.catspeakDesktop?.supportsWindowPiP === true ||
+        document.pictureInPictureEnabled ||
         "documentPictureInPicture" in window,
     )
   }, [])
@@ -260,6 +263,53 @@ export const useCallActions = ({
             "Picture-in-Picture is not available in this environment.",
         );
       };
+
+      // 0. Catspeak Desktop native OS floating window (survives main window minimize)
+      const desktopBridge =
+        typeof window !== "undefined" ? window.catspeakDesktop : undefined;
+      if (
+        isCatspeakDesktop({ bridge: desktopBridge }) &&
+        desktopBridge?.supportsWindowPiP === true
+      ) {
+        try {
+          const existingPip =
+            window.__activePipWindow && !window.__activePipWindow.closed
+              ? window.__activePipWindow
+              : null;
+          const pipWin =
+            existingPip ||
+            window.open(
+              "about:blank",
+              DESKTOP_PIP_FRAME_NAME,
+              "width=400,height=300",
+            );
+          if (!pipWin || pipWin.closed) {
+            enterInAppFallback("desktop PiP window was blocked or closed");
+            return false;
+          }
+          prepareDocumentPipWindow(pipWin);
+          window.__pipWindow = pipWin;
+          window.__activePipWindow = pipWin;
+          dispatch(setPipTrigger(trigger));
+          dispatch(setPipFallbackMode(false));
+          dispatch(setPiPAction(true));
+          setActiveSidePanel(null);
+          if (!silent) {
+            toast.success(
+              t?.rooms?.videoCall?.pipActivated ||
+                "Picture-in-Picture activated",
+              { icon: "🪟", duration: 4000 },
+            );
+          }
+          return true;
+        } catch (err) {
+          if (trigger === "auto-tab" || silent) {
+            return false;
+          }
+          enterInAppFallback(err);
+          return false;
+        }
+      }
 
       // 1. Document Picture-in-Picture (Desktop Chrome / Edge / Chrome Android)
       if (typeof window !== "undefined" && "documentPictureInPicture" in window) {
@@ -371,6 +421,25 @@ export const useCallActions = ({
 
   const returnToCall = useCallback(() => {
     const navigate = getNavigate();
+    const desktopBridge =
+      typeof window !== "undefined" ? window.catspeakDesktop : undefined;
+    if (isCatspeakDesktop({ bridge: desktopBridge })) {
+      dispatch(setPipFallbackMode(false));
+      dispatch(setPiPAction(false));
+      if (typeof desktopBridge?.focusMeeting === "function") {
+        Promise.resolve(desktopBridge.focusMeeting()).catch(() => {});
+      }
+      if (
+        callInfo?.callPath &&
+        navigate &&
+        typeof window !== "undefined" &&
+        window.location.pathname !== callInfo.callPath
+      ) {
+        navigate(callInfo.callPath);
+      }
+      return;
+    }
+
     if (callInfo?.callPath && navigate) {
       dispatch(setPipFallbackMode(false));
       dispatch(setPiPAction(false));

@@ -41,7 +41,12 @@ const DocumentPiPWindow = ({ children }) => {
 
     const openPiP = async () => {
       try {
-        if (!("documentPictureInPicture" in window)) return
+        const isDesktopWindowPiP =
+          typeof window !== "undefined" &&
+          window.catspeakDesktop?.supportsWindowPiP === true
+        if (!isDesktopWindowPiP && !("documentPictureInPicture" in window)) {
+          return
+        }
 
         // Request a new window or use the one created in the click handler
         let newPipWindow
@@ -49,9 +54,16 @@ const DocumentPiPWindow = ({ children }) => {
           newPipWindow = await window.__pipWindowPromise
           window.__pipWindowPromise = null // Consume it
           window.__activePipWindow = newPipWindow
-        } else if (window.__activePipWindow) {
+        } else if (window.__activePipWindow && !window.__activePipWindow.closed) {
           // StrictMode: reuse the window from the first mount
           newPipWindow = window.__activePipWindow
+        } else if (isDesktopWindowPiP) {
+          newPipWindow = window.open(
+            "about:blank",
+            "catspeak-pip",
+            "width=400,height=300",
+          )
+          window.__activePipWindow = newPipWindow
         } else {
           newPipWindow = await window.documentPictureInPicture.requestWindow({
             width: 400,
@@ -76,6 +88,7 @@ const DocumentPiPWindow = ({ children }) => {
         }
 
         openedAt = Date.now()
+        newPipWindow.document.title = document.title || "Catspeak"
 
         prepareDocumentPipWindow(newPipWindow)
 
@@ -87,9 +100,12 @@ const DocumentPiPWindow = ({ children }) => {
           attributeFilter: ["class", "style"],
         })
 
-        // Listen for user closing the OS window
+        // Listen for user closing the OS window (both pagehide and beforeunload
+        // so Electron popup windows and Chrome Document PiP both fire once).
+        let closeHandled = false
         const handlePageHide = () => {
-          if (!isMounted) return
+          if (!isMounted || closeHandled) return
+          closeHandled = true
           const trigger = store.getState().videoCall?.pipTrigger ?? "manual"
           const livedMs = Date.now() - openedAt
           if (livedMs < 500) {
@@ -121,7 +137,9 @@ const DocumentPiPWindow = ({ children }) => {
           if (trigger === "auto-share") {
             actionsRef.current.dismissShareAutoPiP?.()
           }
-          if (
+          if (isDesktopWindowPiP) {
+            actionsRef.current.returnToCall?.()
+          } else if (
             window.location.pathname.includes("/meet/") &&
             typeof actionsRef.current.exitPiP === "function"
           ) {
@@ -131,6 +149,7 @@ const DocumentPiPWindow = ({ children }) => {
           }
         }
         newPipWindow.addEventListener("pagehide", handlePageHide)
+        newPipWindow.addEventListener("beforeunload", handlePageHide)
 
         activePipWindow = newPipWindow
         setPipWindow(newPipWindow)
@@ -156,7 +175,7 @@ const DocumentPiPWindow = ({ children }) => {
       if (!isPiPActive) {
         if (window.documentPictureInPicture?.window) {
           window.documentPictureInPicture.window.close()
-        } else if (activePipWindow) {
+        } else if (activePipWindow && !activePipWindow.closed) {
           activePipWindow.close()
         }
         window.__activePipWindow = null

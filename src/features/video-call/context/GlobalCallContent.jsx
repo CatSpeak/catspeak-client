@@ -39,6 +39,7 @@ import { useRecordingStatus } from "@/features/video-call/hooks/useRecordingStat
 import { useVideoChatSignalR } from "@/features/video-call/hooks/useVideoChatSignalR"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { useCallActions } from "@/features/video-call/hooks/useCallActions"
+import { useDesktopWindowPiP } from "@/features/video-call/hooks/useDesktopWindowPiP"
 import {
   useParticipantList,
   parseMetadata,
@@ -1850,6 +1851,15 @@ const GlobalCallContent = ({
     pipTrigger,
     onDismissShareAutoPiP: dismissShareAutoPiP,
     onClearShareAutoPiP: clearShareAutoPiP,
+  })
+
+  useDesktopWindowPiP({
+    isInCall,
+    isCallReady: Boolean(lkRoom) && isConnected,
+    isPiP,
+    autoPiP,
+    enterPiP: actions.enterPiP,
+    exitPiP: actions.exitPiP,
   })
 
   const { enterPiP, exitPiP } = actions
