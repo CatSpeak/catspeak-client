@@ -91,7 +91,6 @@ const MoreMenuDesktopView = ({
     hasRecordPrivilege,
     isClassExempt = false,
     handleToggleRecording,
-    confirmStopRecording,
     recordingStatus,
     setShowRoomSettings,
     setActiveSettingsTab,
@@ -202,11 +201,7 @@ const MoreMenuDesktopView = ({
         <MenuItem
           roundedClass="rounded"
           onClick={() => {
-            if (isRecording) {
-              confirmStopRecording()
-            } else {
-              handleToggleRecording()
-            }
+            handleToggleRecording()
             setShowMoreMenu(false)
           }}
           disabled={isTogglingRecording}

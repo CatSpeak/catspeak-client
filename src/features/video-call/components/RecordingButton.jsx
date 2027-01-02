@@ -1,6 +1,5 @@
 import React from "react"
 import { Circle, AlertTriangle, Lock } from "lucide-react"
-import { toast } from "react-hot-toast"
 import { useGlobalVideoCall } from "@/features/video-call/context/GlobalVideoCallProvider"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import ProgressBar from "@/shared/components/ui/ProgressBar"
@@ -29,27 +28,6 @@ const RecordingButton = ({
   const showProLock = !isClassExempt && !hasPersonalRecordPrivilege
   const onToggleRecording =
     propOnToggleRecording ?? globalCall?.handleToggleRecording
-
-  // RC-10: recording with mic, camera and screen share all off used to fail
-  // silently. Surface actionable guidance instead of a dead click.
-  const micOn = globalCall?.micOn
-  const cameraOn = globalCall?.cameraOn
-  const isLocalScreenShare = globalCall?.isLocalScreenShare === true
-  const handleToggleWithMediaCheck = () => {
-    if (
-      !isRecording &&
-      micOn === false &&
-      cameraOn === false &&
-      !isLocalScreenShare
-    ) {
-      toast.error(
-        t?.recordings?.errors?.noMedia ||
-          "Bật camera, micrô hoặc chia sẻ màn hình trước khi ghi hình.",
-      )
-      return
-    }
-    onToggleRecording?.()
-  }
 
   const {
     formattedTime = "00:00",
@@ -89,7 +67,7 @@ const RecordingButton = ({
       <IconButton
         variant="control"
         disabled={isTogglingRecording}
-        onClick={handleToggleWithMediaCheck}
+        onClick={() => onToggleRecording?.()}
         title={title}
         aria-label={title}
         badge={lockBadge}
@@ -102,7 +80,7 @@ const RecordingButton = ({
   return (
     <div className="relative group flex items-center">
       <button
-        onClick={handleToggleWithMediaCheck}
+        onClick={() => onToggleRecording?.()}
         disabled={isTogglingRecording}
         title={title}
         className="inline-flex items-center justify-center rounded-full focus:outline-none shrink-0 h-12"

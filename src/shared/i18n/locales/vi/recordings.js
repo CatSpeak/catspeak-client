@@ -31,6 +31,12 @@ export default {
       "Vui lòng bật camera, micrô hoặc chia sẻ màn hình trước khi ghi hình.",
     interrupted:
       "Recording trước đó đã bị gián đoạn. File recording đã được lưu một phần.",
+    classMaxDurationStopped:
+      "Bản ghi lớp học đã tự động dừng do đạt giới hạn thời lượng tối đa (6 giờ). Video đã được lưu một phần.",
+    classTeacherAbsentStopped:
+      "Bản ghi lớp học đã tự động dừng do giảng viên rời phòng quá 5 phút. Video đã được lưu một phần.",
+    classAutoStoppedGeneric:
+      "Bản ghi lớp học đã tự động dừng và được lưu một phần.",
     disconnected: "Kết nối bị gián đoạn. Recording tạm dừng...",
   },
   list: {
@@ -94,6 +100,7 @@ export default {
     startSuccess: "Đã bắt đầu ghi hình",
     stopSuccess: "Đã dừng ghi hình — đang tải lên…",
     classStopSuccess: "Đã dừng ghi hình — đang xử lý video bài giảng...",
+    classCompletedNotice: "Video bài giảng đã được lưu thành công trong lớp học.",
     autoRecordStartedNotice: "Lớp học đang được tự động ghi hình.",
     recordingStartedNotice: "Buổi họp đã bắt đầu ghi hình.",
     lateJoinRecordingNotice: "Cuộc họp này đang được ghi hình.",

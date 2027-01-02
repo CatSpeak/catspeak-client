@@ -35,30 +35,35 @@ export const resolveOrientedSize = (fw, fh, rotation) => {
  * @returns {{translate:[number,number], rotate:number, dx:number, dy:number, dw:number, dh:number, outW:number, outH:number}}
  */
 export const computeOrientedDraw = (rotation, fw, fh, cw, ch) => {
-  void cw
-  void ch
-  if (rotation === 90 || rotation === 270) {
+  // WHY (2027-01-02 / camera-effects-crop): Adaptive effects downscale the
+  // working canvas (_beautyCanvas) to maxDim (e.g. 640x360). Scale the draw
+  // rect to (cw, ch) instead of native (fw, fh) so the frame is not cropped 2x.
+  const isRotated90 = rotation === 90 || rotation === 270
+  const targetW = cw > 0 ? cw : (isRotated90 ? fh : fw)
+  const targetH = ch > 0 ? ch : (isRotated90 ? fw : fh)
+  if (isRotated90) {
+    // rotate(±π/2) swaps axes, so draw at (dw=targetH, dh=targetW) centered.
     return {
-      translate: [cw / 2, ch / 2],
+      translate: [targetW / 2, targetH / 2],
       rotate: (rotation * Math.PI) / 180,
-      dx: -fw / 2,
-      dy: -fh / 2,
-      dw: fw,
-      dh: fh,
-      outW: fh,
-      outH: fw,
+      dx: -targetH / 2,
+      dy: -targetW / 2,
+      dw: targetH,
+      dh: targetW,
+      outW: targetW,
+      outH: targetH,
     }
   }
   if (rotation === 180) {
     return {
-      translate: [cw, ch],
+      translate: [targetW, targetH],
       rotate: Math.PI,
       dx: 0,
       dy: 0,
-      dw: fw,
-      dh: fh,
-      outW: fw,
-      outH: fh,
+      dw: targetW,
+      dh: targetH,
+      outW: targetW,
+      outH: targetH,
     }
   }
   return {
@@ -66,9 +71,9 @@ export const computeOrientedDraw = (rotation, fw, fh, cw, ch) => {
     rotate: 0,
     dx: 0,
     dy: 0,
-    dw: fw,
-    dh: fh,
-    outW: fw,
-    outH: fh,
+    dw: targetW,
+    dh: targetH,
+    outW: targetW,
+    outH: targetH,
   }
 }

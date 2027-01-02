@@ -34,19 +34,22 @@ import {
 const RecordingIndicatorBadge = ({
   isRecording,
   recordingStartTime,
-  fallbackFormattedTime,
+  formattedTime: sharedFormattedTime,
   t,
 }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [prevRecording, setPrevRecording] = useState(isRecording)
+  const hasSharedTimer = sharedFormattedTime != null
 
   if (isRecording !== prevRecording) {
     setPrevRecording(isRecording)
     setElapsedSeconds(0)
   }
 
+  // Only run a local fallback timer when context does not supply recordingStatus.formattedTime
+  // (keeps RoomHeader & RecordingButton on one synchronized clock in production).
   useEffect(() => {
-    if (!isRecording) return undefined
+    if (!isRecording || hasSharedTimer) return undefined
     let cancelled = false
     const parsedStart = parseRecordingStartTimeMs(recordingStartTime)
     const anchorMs = parsedStart ?? Date.now()
@@ -63,15 +66,13 @@ const RecordingIndicatorBadge = ({
       cancelled = true
       clearInterval(timer)
     }
-  }, [isRecording, recordingStartTime])
+  }, [isRecording, recordingStartTime, hasSharedTimer])
 
   if (!isRecording) return null
 
-  const hasStartAnchor = parseRecordingStartTimeMs(recordingStartTime) != null
-  const formattedTime =
-    !hasStartAnchor && fallbackFormattedTime
-      ? fallbackFormattedTime
-      : formatRecordingElapsed(elapsedSeconds)
+  const formattedTime = hasSharedTimer
+    ? sharedFormattedTime
+    : formatRecordingElapsed(elapsedSeconds)
   const recText = t?.recordings?.badge?.rec || "REC"
   const recAria =
     t?.recordings?.badge?.recordingAria || "Recording in progress"
@@ -242,7 +243,7 @@ const RoomHeader = () => {
         <RecordingIndicatorBadge
           isRecording={Boolean(isRecording)}
           recordingStartTime={recordingStartTime}
-          fallbackFormattedTime={recordingStatus?.formattedTime}
+          formattedTime={recordingStatus?.formattedTime ?? null}
           t={t}
         />
         {/* External AI agent badge (kept visible on mobile for privacy) */}

@@ -4,8 +4,11 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import PillButton from "@/shared/components/ui/buttons/PillButton"
 import { sanitizeHtml } from "@/shared/utils/sanitizeHtml"
 
-const StopRecordingModal = ({ open, onClose, onConfirm }) => {
+const StopRecordingModal = ({ open, onClose, onConfirm, isClassRoom = false }) => {
   const { t } = useLanguage()
+  const descriptionHtml = isClassRoom
+    ? t.rooms?.videoCall?.recording?.stopDescriptionClass
+    : t.rooms?.videoCall?.recording?.stopDescription
 
   return (
     <Modal
@@ -30,12 +33,17 @@ const StopRecordingModal = ({ open, onClose, onConfirm }) => {
       }
     >
       <p className="text-base text-gray-700 dark:text-neutral-200">
-        {t.rooms?.videoCall?.recording?.stopDescription ? (
+        {descriptionHtml ? (
           <span
             dangerouslySetInnerHTML={{
-              __html: sanitizeHtml(t.rooms.videoCall.recording.stopDescription),
+              __html: sanitizeHtml(descriptionHtml),
             }}
           />
+        ) : isClassRoom ? (
+          <>
+            The recording will be saved in the class&apos;s{" "}
+            <strong>Lecture Videos</strong> tab.
+          </>
         ) : (
           <>
             The recording will be saved in <strong>My Workspace</strong>.

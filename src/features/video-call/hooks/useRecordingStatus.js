@@ -22,6 +22,12 @@ export const parseRecordingStartTimeMs = (value) => {
   return null
 }
 
+export const computeServerClockOffsetMs = (serverNow, localNowMs = Date.now()) => {
+  const serverMs = parseRecordingStartTimeMs(serverNow)
+  if (serverMs == null) return 0
+  return serverMs - localNowMs
+}
+
 export const formatRecordingElapsed = (totalSecs) => {
   const safeSecs = Math.max(0, Math.floor(totalSecs || 0))
   const hours = Math.floor(safeSecs / 3600)
@@ -42,6 +48,7 @@ export const useRecordingStatus = (
   const {
     isRecordingStarter = true,
     recordingStartTime = null,
+    serverClockOffsetMs = 0,
     isClassRoom = false,
     isHost = false,
     canSharedRecord = false,
@@ -79,17 +86,24 @@ export const useRecordingStatus = (
     onStopRecordingRef.current = onStopRecording
   }, [onStopRecording])
 
-  // Timer logic anchored to recordingStartTime (or local start time)
+  // Timer logic anchored to server-calibrated recordingStartTime
   useEffect(() => {
     hasAutoStoppedRef.current = false
     let cancelled = false
     if (isRecording) {
+      const safeOffsetMs = Number.isFinite(serverClockOffsetMs)
+        ? serverClockOffsetMs
+        : 0
       const anchorMs =
-        parseRecordingStartTimeMs(recordingStartTime) ?? Date.now()
+        parseRecordingStartTimeMs(recordingStartTime) ??
+        Date.now() + safeOffsetMs
       const updateElapsed = () => {
         if (cancelled) return
         setElapsedSeconds(
-          Math.max(0, Math.floor((Date.now() - anchorMs) / 1000)),
+          Math.max(
+            0,
+            Math.floor((Date.now() + safeOffsetMs - anchorMs) / 1000),
+          ),
         )
       }
       Promise.resolve().then(updateElapsed)
@@ -106,7 +120,7 @@ export const useRecordingStatus = (
         timerRef.current = null
       }
     }
-  }, [isRecording, recordingStartTime])
+  }, [isRecording, recordingStartTime, serverClockOffsetMs])
 
   const baseUsedMb = isClassExempt ? 0 : (storage?.usedMb ?? 0)
 

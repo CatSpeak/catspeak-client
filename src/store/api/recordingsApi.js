@@ -9,9 +9,8 @@ export const recordingsApi = baseApi.injectEndpoints({
         method: "POST",
         body: { roomName, sessionId },
       }),
-      // Storage will change once recording completes (via webhook),
-      // but we invalidate proactively so the UI can refetch if needed.
-      invalidatesTags: ["Storage"],
+      // Invalidate Recordings too so leaving/rejoining never reads stale empty session lists.
+      invalidatesTags: ["Recordings", "Storage"],
     }),
     stopRecording: builder.mutation({
       query: (egressId) => ({

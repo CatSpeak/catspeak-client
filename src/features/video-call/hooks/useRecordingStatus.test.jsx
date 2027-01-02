@@ -22,7 +22,7 @@ vi.mock("react-hot-toast", () => ({
   }),
 }))
 
-import { useRecordingStatus } from "./useRecordingStatus"
+import { useRecordingStatus, computeServerClockOffsetMs } from "./useRecordingStatus"
 
 describe("Bug 3 recording quota estimation & auto-stop guards — useRecordingStatus", () => {
   let container
@@ -250,5 +250,35 @@ describe("Bug 3 recording quota estimation & auto-stop guards — useRecordingSt
       )
     })
     expect(resultBox.current.isClassExempt).toBe(true)
+  })
+
+  it("calibrates elapsed timer using serverClockOffsetMs to absorb client clock skew", async () => {
+    vi.useFakeTimers()
+    // Local device clock is 45 seconds ahead of server clock.
+    vi.setSystemTime(new Date("2026-12-30T05:01:00.000Z"))
+    const offsetMs = computeServerClockOffsetMs(
+      "2026-12-30T05:00:15.000Z",
+      Date.now(),
+    )
+    expect(offsetMs).toBe(-45_000)
+    expect(computeServerClockOffsetMs(null, Date.now())).toBe(0)
+
+    await act(async () => {
+      root.render(
+        <Harness
+          isRecording={true}
+          onStopRecording={vi.fn()}
+          sessionId={100}
+          options={{
+            isRecordingStarter: false,
+            recordingStartTime: "2026-12-30T05:00:00.000Z",
+            serverClockOffsetMs: offsetMs,
+          }}
+        />,
+      )
+    })
+
+    expect(resultBox.current.elapsedSeconds).toBe(15)
+    expect(resultBox.current.formattedTime).toBe("00:15")
   })
 })

@@ -30,6 +30,12 @@ export default {
       "Please turn on your camera, microphone, or share your screen before recording.",
     interrupted:
       "The previous recording was interrupted. A partial recording file has been saved.",
+    classMaxDurationStopped:
+      "Class recording automatically stopped after reaching the 6-hour maximum duration. A partial recording has been saved.",
+    classTeacherAbsentStopped:
+      "Class recording automatically stopped because the teacher was absent for over 5 minutes. A partial recording has been saved.",
+    classAutoStoppedGeneric:
+      "Class recording was automatically stopped and partially saved.",
     disconnected: "Connection interrupted. Recording paused...",
   },
   list: {
@@ -93,6 +99,7 @@ export default {
     startSuccess: "Recording started",
     stopSuccess: "Recording stopped — processing upload…",
     classStopSuccess: "Recording stopped — processing class lecture video...",
+    classCompletedNotice: "Class lecture video has been saved to the class.",
     autoRecordStartedNotice: "Class recording started automatically.",
     recordingStartedNotice: "Meeting recording has started.",
     lateJoinRecordingNotice: "This meeting is currently being recorded.",

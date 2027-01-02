@@ -74,19 +74,16 @@ afterEach(async () => {
   mounted = null
 })
 
-// RC-10: clicking Record with mic, camera and screen share all off must show
-// clear guidance instead of silently doing nothing.
+// Teams-style recording: starting with mic, camera and screen share all off is allowed.
 describe("RecordingButton media edge case", () => {
-  it("shows the noMedia guidance when every media source is off", async () => {
+  it("starts recording even when mic, camera, and screen share are all off", async () => {
     const handleToggleRecording = vi.fn()
     const { container } = await renderButton(handleToggleRecording)
 
     await act(async () => container.querySelector("button").click())
 
-    expect(handleToggleRecording).not.toHaveBeenCalled()
-    expect(toastMock.error).toHaveBeenCalledWith(
-      expect.stringContaining("camera"),
-    )
+    expect(toastMock.error).not.toHaveBeenCalled()
+    expect(handleToggleRecording).toHaveBeenCalledTimes(1)
   })
 
   it("starts recording when the microphone is on", async () => {

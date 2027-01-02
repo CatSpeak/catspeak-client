@@ -515,6 +515,54 @@ describe("CombinedVideoTransformer", () => {
     expect(transformer._bgInitH).toBe(0)
   })
 
+  it("captures init canvas size before awaiting BackgroundTransformer.init so mid-init shrinks still trigger restart", async () => {
+    const transformer = new CombinedVideoTransformer()
+    const outputCanvas = { width: 1280, height: 720 }
+    await transformer.init({ outputCanvas })
+    transformer.update({
+      bgOptions: { backgroundDisabled: false, imagePath: "/bg/bookshelf.jpg" },
+      egressProfile: "standard",
+    })
+
+    let resolveInit
+    const origInit = BackgroundTransformer.prototype.init
+    BackgroundTransformer.prototype.init = function patchedInit(opts) {
+      this.canvas = opts?.outputCanvas ?? null
+      return new Promise((resolve) => {
+        resolveInit = resolve
+      })
+    }
+
+    try {
+      const initPromise = transformer._ensureBgTransformer()
+      // Wait for microtask chainWasmInit/withIsolatedModule to enter patchedInit.
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(typeof resolveInit).toBe("function")
+
+      // Shrink canvas while init() is still awaiting WASM/model load.
+      outputCanvas.width = 640
+      outputCanvas.height = 360
+      resolveInit()
+      await initPromise
+
+      expect(transformer._bgInitW).toBe(1280)
+      expect(transformer._bgInitH).toBe(720)
+
+      const bg = BackgroundTransformer.instances.at(-1)
+      expect(bg.restartCalls).toHaveLength(0)
+
+      const controller = { enqueue: vi.fn() }
+      await transformer.transform(makeFrame(1280, 720, 100), controller)
+      expect(bg.restartCalls).toHaveLength(1)
+      expect(transformer._bgInitW).toBe(640)
+      expect(transformer._bgInitH).toBe(360)
+    } finally {
+      BackgroundTransformer.prototype.init = origInit
+      await transformer.destroy()
+    }
+  })
+
   it("destroy() closes the background ImageBitmap and zeros/nulls working canvases", async () => {
     const transformer = new CombinedVideoTransformer()
     transformer.update({ bgOptions: { backgroundDisabled: false, blurRadius: 12 } })

@@ -220,4 +220,88 @@ describe("useRecording class privilege & post-stop routing", () => {
     act(() => toastRoot2.unmount())
     toastHost2.remove()
   })
+
+  it("allows starting recording with zero published tracks (Teams-style)", async () => {
+    const setEgressId = vi.fn()
+    const setIsRecording = vi.fn()
+    const setRecordingClockOffsetMs = vi.fn()
+    harness.startRecording = vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          egressId: "EG_ZERO_MEDIA",
+          createdAt: "2026-12-30T03:00:00.000Z",
+          serverNow: "2026-12-30T03:00:05.000Z",
+        }),
+    }))
+
+    const hook = mountHook(
+      {
+        name: "class-42",
+        localParticipant: { identity: "50", trackPublications: new Map() },
+        remoteParticipants: new Map(),
+      },
+      {
+        isRecording: false,
+        setEgressId,
+        setIsRecording,
+        setStartedByAccountId: vi.fn(),
+        setRecordingStartTime: vi.fn(),
+        setRecordingClockOffsetMs,
+        sessionId: 42,
+        room: { id: "class-42", roomType: "Class", isClassRoom: true, classId: 42 },
+        isHost: true,
+        accountId: 50,
+      },
+    )
+
+    await act(async () => {
+      await hook.handleToggleRecording()
+    })
+
+    expect(harness.startRecording).toHaveBeenCalledWith({
+      roomName: "class-42",
+      sessionId: 42,
+    })
+    expect(setEgressId).toHaveBeenCalledWith("EG_ZERO_MEDIA")
+    expect(setIsRecording).toHaveBeenCalledWith(true)
+    expect(setRecordingClockOffsetMs).toHaveBeenCalledTimes(1)
+    expect(harness.toastError).not.toHaveBeenCalled()
+  })
+
+  it("routes post-stop toast to class destination when roomType is Class even without isClassRoom flag", async () => {
+    const classHook = mountHook(
+      { name: "class-99" },
+      {
+        isRecording: true,
+        egressId: "EG_CLASS_99",
+        setEgressId: vi.fn(),
+        setIsRecording: vi.fn(),
+        setStartedByAccountId: vi.fn(),
+        setRecordingStartTime: vi.fn(),
+        room: { id: "class-99", roomType: "Class" },
+        isHost: true,
+        accountId: 50,
+      },
+    )
+
+    await act(async () => {
+      await classHook.confirmStopRecording()
+    })
+
+    const toastRenderer = harness.toastCalls.at(-1).renderer
+    const toastHost = document.createElement("div")
+    document.body.appendChild(toastHost)
+    const toastRoot = createRoot(toastHost)
+    act(() => {
+      toastRoot.render(toastRenderer({ id: "t-class-99" }))
+    })
+    act(() => {
+      toastHost.querySelector("button").click()
+    })
+    expect(harness.navigate).toHaveBeenCalledWith(
+      "/workspace/courses/class/99?tab=recordings",
+    )
+    act(() => toastRoot.unmount())
+    toastHost.remove()
+  })
 })

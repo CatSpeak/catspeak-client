@@ -171,10 +171,22 @@ vi.mock("@/features/video-call/hooks/useRecording", () => ({
 
 vi.mock("@/features/video-call/hooks/useRecordingStatus", () => ({
   useRecordingStatus: () => ({ elapsedSeconds: 0 }),
+  computeServerClockOffsetMs: (serverNow, localNow = Date.now()) => {
+    if (!serverNow) return 0
+    const ms = Date.parse(serverNow)
+    return Number.isFinite(ms) ? ms - localNow : 0
+  },
 }))
 
 vi.mock("@/features/video-call/hooks/useVideoChatSignalR", () => ({
-  useVideoChatSignalR: () => ({ isConnected: false, connection: null }),
+  useVideoChatSignalR: (_sessionId, _token, onEvent) => {
+    harness.signalRHandler = onEvent
+    return {
+      isConnected: Boolean(harness.signalRConnectSeq),
+      connection: null,
+      connectSeq: harness.signalRConnectSeq ?? 0,
+    }
+  },
 }))
 
 vi.mock("@/shared/context/LanguageContext", () => ({
@@ -202,7 +214,15 @@ vi.mock("@/features/video-call/hooks/useParticipantList", () => ({
 }))
 
 vi.mock("@/store/api/recordingsApi", () => ({
-  useGetRecordingsBySessionQuery: () => ({ data: undefined }),
+  recordingsApi: {
+    util: {
+      invalidateTags: (tags) => ({ type: "recordingsApi/invalidateTags", payload: tags }),
+    },
+  },
+  useGetRecordingsBySessionQuery: () => ({
+    data: harness.sessionRecordings,
+    refetch: harness.refetchSessionRecordings ?? (() => {}),
+  }),
 }))
 
 vi.mock("@/features/video-call/hooks/useParticipantAudioEffect", () => ({
@@ -847,5 +867,69 @@ describe("GlobalCallContent module & ADR-0022", () => {
     expect(
       document.querySelector('[data-testid="banner-low-power-suggestion"]'),
     ).toBeNull()
+  })
+
+  it("syncs active recording two-way, refetches on SignalR connect, and avoids storage-limit toast for class Partial Completed", async () => {
+    const { toast } = await import("react-hot-toast")
+    const errSpy = vi.spyOn(toast, "error").mockImplementation(() => {})
+    const infoSpy = vi.spyOn(toast, "info").mockImplementation(() => {})
+    const refetchSpy = vi.fn()
+    sessionStorage.clear()
+
+    harness.callInfo = {
+      ...harness.callInfo,
+      roomData: { id: 42, name: "Class 42", creatorId: 7, roomType: "Class", isClassRoom: true },
+    }
+    harness.refetchSessionRecordings = refetchSpy
+    harness.signalRConnectSeq = 1
+    harness.sessionRecordings = [
+      {
+        recordingId: 101,
+        egressId: "EG_CLASS_LIVE",
+        status: "active",
+        startedByAccountId: 7,
+        isClassRecording: true,
+        createdAt: "2026-12-30T03:00:00.000Z",
+        serverNow: "2026-12-30T03:00:10.000Z",
+      },
+    ]
+
+    try {
+      await renderContent()
+      expect(refetchSpy).toHaveBeenCalledTimes(1)
+      expect(harness.syncedValue.isRecording).toBe(true)
+      expect(harness.syncedValue.egressId).toBe("EG_CLASS_LIVE")
+
+      // Refetch returns a Partial Completed class recording with no active recording -> resets isRecording to false
+      // and shows class auto-stop message instead of personal storage-limit warning.
+      harness.sessionRecordings = [
+        {
+          recordingId: 102,
+          egressId: "EG_CLASS_STOPPED",
+          status: "Partial Completed",
+          startedByAccountId: 7,
+          isClassRecording: true,
+          createdAt: "2026-12-30T03:00:00.000Z",
+        },
+      ]
+      await renderContent()
+      expect(harness.syncedValue.isRecording).toBe(false)
+      expect(errSpy).toHaveBeenCalledWith(
+        expect.stringContaining("lớp học"),
+        expect.any(Object),
+      )
+      expect(errSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining("dung lượng lưu trữ"),
+        expect.any(Object),
+      )
+    } finally {
+      errSpy.mockRestore()
+      infoSpy.mockRestore()
+      harness.sessionRecordings = undefined
+      harness.refetchSessionRecordings = undefined
+      harness.signalRConnectSeq = 0
+      harness.signalRHandler = null
+      sessionStorage.clear()
+    }
   })
 })

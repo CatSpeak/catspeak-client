@@ -1160,6 +1160,8 @@ export default {
       stopTitle: "Stop recording",
       stopDescription:
         "The recording will be saved in <strong>My Workspace</strong>.",
+      stopDescriptionClass:
+        "The recording will be saved in the class's <strong>Lecture Videos</strong> tab.",
       continueBtn: "Continue recording",
       confirmBtn: "Confirm",
       backBtn: "Back",

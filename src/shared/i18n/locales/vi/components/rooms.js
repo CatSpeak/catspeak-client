@@ -1138,6 +1138,8 @@ export default {
       stopTitle: "Dừng ghi hình",
       stopDescription:
         "Bản ghi sẽ được lưu tại <strong>Nhà của bạn (My Workspace)</strong>.",
+      stopDescriptionClass:
+        "Bản ghi sẽ được lưu tại mục <strong>Video bài giảng</strong> của lớp học.",
       continueBtn: "Tiếp tục ghi",
       confirmBtn: "Xác nhận",
       backBtn: "Quay lại"

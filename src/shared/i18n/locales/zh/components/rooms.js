@@ -1108,6 +1108,8 @@ export default {
       stopTitle: "停止录制",
       stopDescription:
         "录像将保存在 <strong>你的空间 (My Workspace)</strong>。",
+      stopDescriptionClass:
+        "录像将保存在课程的<strong>课程录像</strong>中。",
       continueBtn: "继续录制",
       confirmBtn: "确认",
       backBtn: "返回",

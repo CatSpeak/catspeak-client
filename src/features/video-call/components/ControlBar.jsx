@@ -46,6 +46,8 @@ const VideoCallControlBar = () => {
     // Recording
     isRecording,
     isTogglingRecording,
+    isClassRoom,
+    isClassExempt,
     handleToggleRecording,
     showStopModal,
     confirmStopRecording,
@@ -287,6 +289,12 @@ const VideoCallControlBar = () => {
           open={showStopModal}
           onClose={cancelStopRecording}
           onConfirm={confirmStopRecording}
+          isClassRoom={Boolean(
+            isClassRoom ||
+              isClassExempt ||
+              String(room?.roomType || "").toLowerCase() === "class" ||
+              room?.isClassRoom,
+          )}
         />
       )}
 

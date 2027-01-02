@@ -30,6 +30,7 @@ export const applyActiveGameToRoomState = (draft, activeGame) => {
 export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) => {
   const [isConnected, setIsConnected] = useState(false)
   const [connection, setConnection] = useState(null)
+  const [connectSeq, setConnectSeq] = useState(0)
   const connectionRef = useRef(null)
   const onEventReceivedRef = useRef(onEventReceived)
   // Session ids the hub reported as gone. Re-joining them after a reconnect
@@ -70,7 +71,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
 
     connection.on(
       "RecordingStatusChanged",
-      (sessId, status, egressId, startedByAccountId, reason, createdAt) => {
+      (sessId, status, egressId, startedByAccountId, reason, createdAt, serverNow) => {
         console.log("[VideoChatSignalR] Received RecordingStatusChanged:", {
           sessId,
           status,
@@ -78,6 +79,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
           startedByAccountId,
           reason,
           createdAt,
+          serverNow,
         })
         if (Number(sessId) === Number(sessionId)) {
           if (onEventReceivedRef.current) {
@@ -87,6 +89,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
               startedByAccountId,
               reason,
               createdAt,
+              serverNow,
             })
           }
         }
@@ -313,6 +316,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
           roomId,
         )
         joinGroups()
+        setConnectSeq((prev) => prev + 1)
       })
       .catch((err) => {
         console.error("[VideoChatSignalR] Connection failed:", err)
@@ -325,6 +329,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
         roomId,
       )
       joinGroups()
+      setConnectSeq((prev) => prev + 1)
     })
 
     connectionRef.current = connection
@@ -340,7 +345,7 @@ export const useVideoChatSignalR = (sessionId, token, onEventReceived, roomId) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, hasToken, roomId, store])
 
-  return { isConnected, connection }
+  return { isConnected, connection, connectSeq }
 }
 
 export default useVideoChatSignalR

@@ -24,6 +24,11 @@ export default {
     noEgress: "录制已开始，但未收到出口 ID — 停止录制可能无法正常工作。",
     noMedia: "请在录制前开启您的摄像头、麦克风或共享屏幕。",
     interrupted: "上一次录制被中断。部分录制文件已被保存。",
+    classMaxDurationStopped:
+      "课程录像已达到最长录制时长（6小时）并自动停止，部分录像已保存。",
+    classTeacherAbsentStopped:
+      "因老师离开房间超过5分钟，课程录像已自动停止，部分录像已保存。",
+    classAutoStoppedGeneric: "课程录像已自动停止并保存了部分内容。",
     disconnected: "连接中断。录制已暂停...",
   },
   list: {
@@ -87,6 +92,7 @@ export default {
     startSuccess: "录音已开始",
     stopSuccess: "录音已停止 — 正在上传处理…",
     classStopSuccess: "已停止录制 — 正在处理课程录像…",
+    classCompletedNotice: "课程录像已保存到班级中。",
     autoRecordStartedNotice: "已自动开始录制本节课程。",
     recordingStartedNotice: "会议已开始录制。",
     lateJoinRecordingNotice: "当前会议正在录制中。",

@@ -1143,6 +1143,8 @@ export default {
       stopTitle: "録画を停止",
       stopDescription:
         "録画は<strong>マイワークスペース</strong>に保存されます。",
+      stopDescriptionClass:
+        "録画はクラスの<strong>講義動画</strong>に保存されます。",
       continueBtn: "録画を続行",
       confirmBtn: "確認",
       backBtn: "戻る",

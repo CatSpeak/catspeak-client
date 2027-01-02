@@ -365,6 +365,12 @@ export class CombinedVideoTransformer extends VideoTransformer {
           if (hasTarget) {
             this._syncOutputCanvasSize(targetW, targetH)
           }
+          // WHY (2027-01-02 / bg-webgl-init-race): BackgroundProcessor.init() allocates
+          // WebGL mask/blur framebuffers synchronously at the pre-await canvas size
+          // before yielding on WASM load. Capture size pre-await so mid-init canvas
+          // shrinks still trigger needsResync on the next frame.
+          const initW = this.canvas?.width || (hasTarget ? targetW : 0)
+          const initH = this.canvas?.height || (hasTarget ? targetH : 0)
           if (resync) {
             const prevBgCanvas = this._bgTransformer.canvas || null
             this._closeBgImageBitmap()
@@ -386,8 +392,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
             installCanvasResizeGuard(this._bgTransformer.canvas)
             this._bgTransformerReady = true
           }
-          this._bgInitW = this.canvas?.width || (hasTarget ? targetW : 0)
-          this._bgInitH = this.canvas?.height || (hasTarget ? targetH : 0)
+          this._bgInitW = initW
+          this._bgInitH = initH
         } catch (err) {
           const msg = String(err?.message || err || "")
           const isTransient =

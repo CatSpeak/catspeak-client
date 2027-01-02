@@ -108,7 +108,6 @@ const MoreMenuMobileGeneralView = ({
     hasRecordPrivilege,
     isClassExempt = false,
     handleToggleRecording,
-    confirmStopRecording,
     room,
     user,
     closingRemainingSeconds: fallbackClosingRemainingSeconds,
@@ -286,11 +285,7 @@ const MoreMenuMobileGeneralView = ({
         <ListItem
           onClick={() => {
             if (isTogglingRecording) return
-            if (isRecording) {
-              confirmStopRecording()
-            } else {
-              handleToggleRecording()
-            }
+            handleToggleRecording()
             setShowMoreMenu(false)
           }}
           hoverEffect={!isTogglingRecording}

@@ -30,6 +30,12 @@ export default {
       "録画前にカメラ、マイクをオンにするか、画面を共有してください。",
     interrupted:
       "前回の録画が中断されました。途中までの録画ファイルが保存されています。",
+    classMaxDurationStopped:
+      "最大録画時間（6時間）に達したためクラスの録画を自動停止しました。途中までの録画が保存されています。",
+    classTeacherAbsentStopped:
+      "講師が5分以上離席したためクラスの録画を自動停止しました。途中までの録画が保存されています。",
+    classAutoStoppedGeneric:
+      "クラスの録画は自動停止され、途中まで保存されました。",
     disconnected: "接続が中断されました。録画を一時停止しています...",
   },
   list: {
@@ -93,6 +99,7 @@ export default {
     startSuccess: "録画を開始しました",
     stopSuccess: "録画を停止しました — アップロードを処理中…",
     classStopSuccess: "録画を停止しました — 講義動画を処理中…",
+    classCompletedNotice: "講義動画がクラスに保存されました。",
     autoRecordStartedNotice: "クラスの自動録画が開始されました。",
     recordingStartedNotice: "会議の録画が開始されました。",
     lateJoinRecordingNotice: "この会議は現在録画中です。",

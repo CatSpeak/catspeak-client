@@ -39,6 +39,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
     startedByAccountId,
     setStartedByAccountId,
     setRecordingStartTime,
+    setRecordingClockOffsetMs,
     sessionId,
   } = syncState
 
@@ -159,29 +160,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
 
     try {
       if (!isRecording) {
-        // ── START recording ────────────────────────────────────────────
-        let hasMedia = false
-        if (lkRoom) {
-          if (lkRoom.localParticipant?.trackPublications?.size > 0) {
-            hasMedia = true
-          } else if (lkRoom.remoteParticipants) {
-            lkRoom.remoteParticipants.forEach((p) => {
-              if (p.trackPublications?.size > 0) {
-                hasMedia = true
-              }
-            })
-          }
-        }
-
-        if (!hasMedia) {
-          toast.error(
-            t.recordings?.errors?.noMedia ||
-              "Please turn on your camera, microphone, or share your screen before recording.",
-          )
-          setIsTogglingRecording(false)
-          return
-        }
-
+        // ── START recording (Teams-style: allowed with 0 active tracks) ──
         console.log(
           "[Recording Debug] Starting recording for room:",
           roomName,
@@ -214,6 +193,12 @@ export function useRecording(lkRoom = null, syncState = {}) {
           )
         if (setRecordingStartTime) {
           setRecordingStartTime(result?.createdAt ?? new Date().toISOString())
+        }
+        if (setRecordingClockOffsetMs && result?.serverNow) {
+          const serverMs = Date.parse(result.serverNow)
+          if (Number.isFinite(serverMs)) {
+            setRecordingClockOffsetMs(serverMs - Date.now())
+          }
         }
 
         toast.success(
@@ -312,6 +297,7 @@ export function useRecording(lkRoom = null, syncState = {}) {
     canSharedRecord,
     localAccountId,
     setRecordingStartTime,
+    setRecordingClockOffsetMs,
     showProUpgradeToast,
   ])
   const confirmStopRecording = useCallback(async () => {
@@ -333,17 +319,18 @@ export function useRecording(lkRoom = null, syncState = {}) {
       if (setIsRecording) setIsRecording(false)
       if (setStartedByAccountId) setStartedByAccountId(null)
       if (setRecordingStartTime) setRecordingStartTime(null)
+      if (setRecordingClockOffsetMs) setRecordingClockOffsetMs(0)
 
       const resolvedClassId =
         room?.classId ??
         (typeof room?.id === "string" && room.id.startsWith("class-")
           ? room.id.replace("class-", "")
           : null)
-      const isClassTarget = Boolean(
-        resolvedClassId && (room?.classId || room?.isClassRoom),
-      )
+      const isClassTarget = Boolean(isClassRoom)
       const destination = isClassTarget
-        ? `/workspace/courses/class/${resolvedClassId}?tab=recordings`
+        ? resolvedClassId
+          ? `/workspace/courses/class/${resolvedClassId}?tab=recordings`
+          : "/workspace/courses"
         : "/workspace/recordings"
       const stopMessage = isClassTarget
         ? t.recordings?.actions?.classStopSuccess ||
@@ -402,7 +389,9 @@ export function useRecording(lkRoom = null, syncState = {}) {
     setIsRecording,
     setStartedByAccountId,
     setRecordingStartTime,
+    setRecordingClockOffsetMs,
     room,
+    isClassRoom,
     dispatch,
     t,
   ])
