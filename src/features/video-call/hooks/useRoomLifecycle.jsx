@@ -1234,6 +1234,16 @@ export const useRoomLifecycle = ({
         return
       }
 
+      const isSameActiveSessionRemount =
+        Boolean(latestVideoCall?.isInCall) &&
+        latestVideoCall?.callInfo?.sessionId != null &&
+        mountedSessionId != null &&
+        String(latestVideoCall.callInfo.sessionId) === String(mountedSessionId)
+
+      if (isSameActiveSessionRemount) {
+        return
+      }
+
       const reason = sessionEndReasonRef.current
       if (!reason || reason === "voluntary") {
         sendExplicitLeave()

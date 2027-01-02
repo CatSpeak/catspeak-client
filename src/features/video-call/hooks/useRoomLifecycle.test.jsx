@@ -9,6 +9,7 @@ import authReducer, { setCredentials } from "@/store/slices/authSlice"
 import videoCallReducer, {
   enterCall,
   enterBreakout,
+  leaveCall,
 } from "@/store/slices/videoCallSlice"
 
 const mocks = vi.hoisted(() => ({
@@ -270,6 +271,44 @@ describe("Bug 1 room call stability — useRoomLifecycle", () => {
     root = createRoot(container)
 
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it("does NOT send POST /api/livekit/leave when unmounting while the same session is still active in Redux (StrictMode/HMR)", async () => {
+    const store = createStoreWithActiveCall()
+    const lkRoom = createMockRoom()
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      root.unmount()
+    })
+    root = createRoot(container)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await act(async () => {
+      root.render(
+        <Provider store={store}>
+          <Harness lkRoom={lkRoom} activeSessionId={1001} />
+        </Provider>,
+      )
+    })
+
+    await act(async () => {
+      store.dispatch(leaveCall())
+      root.unmount()
+    })
+    root = createRoot(container)
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/livekit/leave"),
+      expect.objectContaining({ method: "POST" }),
+    )
   })
 
   it("falls back to leaveCall when auto-rejoin token request rejects with terminal 404", async () => {
