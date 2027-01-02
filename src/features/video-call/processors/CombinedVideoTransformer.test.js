@@ -464,6 +464,57 @@ describe("CombinedVideoTransformer", () => {
     expect(transformer._bgTransformerReady).toBe(true)
   })
 
+  it("restarts BackgroundTransformer when working frame size diverges from init size (fixes corner-only virtual background)", async () => {
+    const transformer = new CombinedVideoTransformer()
+    const outputCanvas = { width: 1280, height: 720 }
+    await transformer.init({ outputCanvas })
+    transformer.update({
+      bgOptions: { backgroundDisabled: false, imagePath: "/bg/bookshelf.jpg" },
+      egressProfile: "full",
+    })
+    // Simulate eager init while outputCanvas is still raw camera size (1280x720).
+    await transformer._ensureBgTransformer()
+    const bg = BackgroundTransformer.instances.at(-1)
+    expect(transformer._bgInitW).toBe(1280)
+    expect(transformer._bgInitH).toBe(720)
+    expect(bg.restartCalls).toHaveLength(0)
+
+    const enqueued = []
+    const controller = { enqueue: (f) => enqueued.push(f) }
+    bg.updateCalls.length = 0
+
+    // Frame 1: adaptive Full profile caps 1280x720 -> 960x540 -> triggers one WebGL restart at 960x540.
+    await transformer.transform(makeFrame(1280, 720, 100), controller)
+    expect(outputCanvas.width).toBe(960)
+    expect(outputCanvas.height).toBe(540)
+    expect(bg.restartCalls).toHaveLength(1)
+    expect(bg.updateCalls).toHaveLength(1)
+    expect(bg.updateCalls[0]).toMatchObject({
+      backgroundDisabled: false,
+      imagePath: "/bg/bookshelf.jpg",
+    })
+    expect(bg.updateCalls[0].assetPaths).toEqual(SELF_HOSTED_ASSET_PATHS)
+    expect(transformer._bgInitW).toBe(960)
+    expect(transformer._bgInitH).toBe(540)
+
+    // Frame 2: same 960x540 size -> no restart overhead.
+    await transformer.transform(makeFrame(1280, 720, 200), controller)
+    expect(bg.restartCalls).toHaveLength(1)
+
+    // Screen share starts -> Full profile co-publish caps 960x540 -> 640x360 -> restarts once at 640x360.
+    transformer.update({ isScreenSharing: true })
+    await transformer.transform(makeFrame(1280, 720, 300), controller)
+    expect(outputCanvas.width).toBe(640)
+    expect(outputCanvas.height).toBe(360)
+    expect(bg.restartCalls).toHaveLength(2)
+    expect(transformer._bgInitW).toBe(640)
+    expect(transformer._bgInitH).toBe(360)
+
+    await transformer.destroy()
+    expect(transformer._bgInitW).toBe(0)
+    expect(transformer._bgInitH).toBe(0)
+  })
+
   it("destroy() closes the background ImageBitmap and zeros/nulls working canvases", async () => {
     const transformer = new CombinedVideoTransformer()
     transformer.update({ bgOptions: { backgroundDisabled: false, blurRadius: 12 } })

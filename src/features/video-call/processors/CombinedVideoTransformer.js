@@ -110,6 +110,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
   _bgTransformer = null
   _bgTransformerReady = false
   _bgInitializing = false
+  _bgInitW = 0
+  _bgInitH = 0
   // True when background segmentation is unsupported on this browser (e.g. iOS
   // Safari lacks WebGL2 / createImageBitmap). Once detected we stop trying so we
   // don't re-attempt init on every frame.
@@ -247,6 +249,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
     this._outputCanvasQueried = false
     this._lastSyncedW = 0
     this._lastSyncedH = 0
+    this._bgInitW = 0
+    this._bgInitH = 0
     // [DIAG-v4 TEMP] gate window mirror to explicit debug flag only.
     try {
       this._diagEnabled =
@@ -292,6 +296,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
         restoreCanvasResizeGuard(prevBgCanvas)
       }
       this._bgTransformerReady = true
+      this._bgInitW = this.canvas?.width || 0
+      this._bgInitH = this.canvas?.height || 0
     }
     if (this._faceMesh) {
       await this._faceMesh.restart()
@@ -322,25 +328,66 @@ export class CombinedVideoTransformer extends VideoTransformer {
   // ── Lazy initializers ────────────────────────────────────────────────────
 
   /**
-   * Lazy-initializes BackgroundTransformer using current _bgOptions.
-   * Called only when a background effect is actually needed.
+   * Lazy-initializes BackgroundTransformer using current _bgOptions, and
+   * restarts its WebGL pipeline whenever the working frame size diverges from
+   * the size allocated at init (setupWebGL allocates fixed-size mask
+   * framebuffers once, so shrinking the canvas causes the mask/background to
+   * render only into one corner).
    */
-  async _ensureBgTransformer() {
-    if (this._bgTransformerReady || this._bgInitializing || this._bgUnsupported || !this._initOpts) return
+  async _ensureBgTransformer(targetW = 0, targetH = 0) {
+    if (this._bgInitializing || this._bgUnsupported || !this._initOpts) return
+    const hasTarget =
+      typeof targetW === "number" &&
+      targetW > 0 &&
+      typeof targetH === "number" &&
+      targetH > 0
+    const needsResync =
+      this._bgTransformerReady &&
+      this._bgTransformer &&
+      hasTarget &&
+      (this._bgInitW !== targetW || this._bgInitH !== targetH)
+    if (this._bgTransformerReady && !needsResync) return
     if (!BackgroundTransformer.isSupported) {
       this._bgUnsupported = true
       return
     }
     return chainWasmInit(() =>
       withIsolatedModule(async () => {
-        if (this._bgTransformerReady || this._bgUnsupported || !this._initOpts) return
-        if (this._bgInitializing) return
+        if (this._bgInitializing || this._bgUnsupported || !this._initOpts) return
+        const resync =
+          this._bgTransformerReady &&
+          this._bgTransformer &&
+          hasTarget &&
+          (this._bgInitW !== targetW || this._bgInitH !== targetH)
+        if (this._bgTransformerReady && !resync) return
         this._bgInitializing = true
         try {
-          this._bgTransformer = new BackgroundTransformer(this._buildBgOptions())
-          await this._bgTransformer.init(this._initOpts)
-          installCanvasResizeGuard(this._bgTransformer.canvas)
-          this._bgTransformerReady = true
+          if (hasTarget) {
+            this._syncOutputCanvasSize(targetW, targetH)
+          }
+          if (resync) {
+            const prevBgCanvas = this._bgTransformer.canvas || null
+            this._closeBgImageBitmap()
+            await this._bgTransformer.restart({
+              ...this._initOpts,
+              outputCanvas: this.canvas,
+            })
+            await this._bgTransformer.update(this._buildBgOptions())
+            const nextBgCanvas = this._bgTransformer.canvas || null
+            if (nextBgCanvas && nextBgCanvas !== this.canvas) {
+              installCanvasResizeGuard(nextBgCanvas)
+            }
+            if (prevBgCanvas && prevBgCanvas !== nextBgCanvas && prevBgCanvas !== this.canvas) {
+              restoreCanvasResizeGuard(prevBgCanvas)
+            }
+          } else {
+            this._bgTransformer = new BackgroundTransformer(this._buildBgOptions())
+            await this._bgTransformer.init(this._initOpts)
+            installCanvasResizeGuard(this._bgTransformer.canvas)
+            this._bgTransformerReady = true
+          }
+          this._bgInitW = this.canvas?.width || (hasTarget ? targetW : 0)
+          this._bgInitH = this.canvas?.height || (hasTarget ? targetH : 0)
         } catch (err) {
           const msg = String(err?.message || err || "")
           const isTransient =
@@ -348,8 +395,13 @@ export class CombinedVideoTransformer extends VideoTransformer {
             msg.includes("arguments_") ||
             msg.includes("Shader compile") ||
             msg.includes("Too many active WebGL")
-          console.error("[CombinedVideoTransformer] BackgroundTransformer init failed:", err)
-          if (isTransient) {
+          console.error(
+            resync
+              ? "[CombinedVideoTransformer] BackgroundTransformer resync failed:"
+              : "[CombinedVideoTransformer] BackgroundTransformer init failed:",
+            err,
+          )
+          if (isTransient || resync) {
             try {
               this._bgTransformer?.gl?.getExtension("WEBGL_lose_context")?.loseContext()
             } catch {}
@@ -359,7 +411,10 @@ export class CombinedVideoTransformer extends VideoTransformer {
           }
           try { restoreCanvasResizeGuard(this._bgTransformer?.canvas) } catch { /* ignore */ }
           this._bgTransformer = null
-          if (!isTransient) {
+          this._bgTransformerReady = false
+          this._bgInitW = 0
+          this._bgInitH = 0
+          if (!isTransient && !resync) {
             this._bgUnsupported = true
           }
         } finally {
@@ -1131,7 +1186,7 @@ export class CombinedVideoTransformer extends VideoTransformer {
       !throttle15Fps &&
       !effectiveMaxDim
     ) {
-      await this._ensureBgTransformer()
+      await this._ensureBgTransformer(oriented.w, oriented.h)
       if (this._bgTransformerReady) {
         this._syncOutputCanvasSize(oriented.w, oriented.h)
         await this._bgTransformer.transform(frame, controller)
@@ -1252,7 +1307,7 @@ export class CombinedVideoTransformer extends VideoTransformer {
 
     // ── Step 4: Background (if requested & supported) ──────────────────────
     if (hasBg) {
-      await this._ensureBgTransformer()
+      await this._ensureBgTransformer(w, h)
       if (this._bgTransformerReady) {
         let workingFrame
         try {
@@ -1386,6 +1441,8 @@ export class CombinedVideoTransformer extends VideoTransformer {
       this._bgTransformer = null
       this._bgTransformerReady = false
       this._bgInitializing = false
+      this._bgInitW = 0
+      this._bgInitH = 0
       // Keep _bgUnsupported false for transient Module.arguments aborts;
       // only hard unsupported (isSupported false) stays sticky.
       // Transient flag is per-instance, so reset here is safe.
