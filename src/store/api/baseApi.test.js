@@ -8,7 +8,9 @@ import {
   createFetchWithTimeout,
   createReauthBaseQuery,
   ensureRefresh,
+  fetchPresentationWithTimeout,
   fetchWithTimeout,
+  PRESENTATION_CONVERSION_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   REQUEST_TIMEOUT_SENTINEL,
 } from "./baseApi"
@@ -524,5 +526,25 @@ describe("Bug 2 session persistence & cross-tab refresh hardening", () => {
     expect(ok).toBe(false)
     expect(dispatch).not.toHaveBeenCalledWith(logout())
     expect(localStorage.getItem("refreshToken")).toBe("rt-still-valid")
+  })
+
+  it("uses PRESENTATION_CONVERSION_TIMEOUT_MS (90s) so conversions do not abort at 15s", async () => {
+    vi.useFakeTimers()
+    expect(PRESENTATION_CONVERSION_TIMEOUT_MS).toBe(90000)
+    expect(PRESENTATION_CONVERSION_TIMEOUT_MS).toBeGreaterThan(AI_REQUEST_TIMEOUT_MS)
+
+    let resolveFetch
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      () => new Promise((resolve) => { resolveFetch = resolve }),
+    )
+
+    const promise = fetchPresentationWithTimeout("/api/livekit/sessions/1/presentation/upload", {
+      method: "POST",
+    })
+
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1000)
+    resolveFetch(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    const response = await promise
+    expect(response.status).toBe(200)
   })
 })

@@ -844,7 +844,7 @@ export default {
         closePresentation: "プレゼンテーションを閉じる",
         loadingPage: "ページを読み込み中...",
         pageError: "このページを読み込めませんでした。",
-        presenterBadge: "発表者",
+        presenterBadge: "発表者: {{name}}",
         viewingOnly: "閲覧のみ",
         annotateToggle: "注釈",
         takeOverButton: "プレゼンテーションを引き継ぐ",

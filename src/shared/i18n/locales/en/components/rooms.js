@@ -862,7 +862,7 @@ export default {
         closePresentation: "Close presentation",
         loadingPage: "Loading page...",
         pageError: "Could not load this page.",
-        presenterBadge: "Presenter",
+        presenterBadge: "Presenter: {{name}}",
         viewingOnly: "View only",
         annotateToggle: "Annotate",
         takeOverButton: "Take over presentation",

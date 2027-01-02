@@ -840,7 +840,7 @@ export default {
         closePresentation: "Đóng trình bày",
         loadingPage: "Đang tải trang…",
         pageError: "Không thể tải trang này.",
-        presenterBadge: "Người trình bày",
+        presenterBadge: "Người trình bày: {{name}}",
         viewingOnly: "Chỉ xem",
         annotateToggle: "Chú thích",
         takeOverButton: "Tiếp quản trình bày",

@@ -819,7 +819,7 @@ export default {
         closePresentation: "关闭演示",
         loadingPage: "正在加载页面...",
         pageError: "无法加载此页面。",
-        presenterBadge: "演示者",
+        presenterBadge: "演示者：{{name}}",
         viewingOnly: "仅查看",
         annotateToggle: "批注",
         takeOverButton: "接管演示",

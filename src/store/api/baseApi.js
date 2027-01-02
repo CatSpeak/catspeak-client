@@ -41,6 +41,7 @@ export const REQUEST_TIMEOUT_MS = 15000
 // (up to 4 sequential LLM calls + Core API context lookup), so give them a
 // dedicated ceiling without loosening standard REST endpoints.
 export const AI_REQUEST_TIMEOUT_MS = 45000
+export const PRESENTATION_CONVERSION_TIMEOUT_MS = 90000
 export const REQUEST_TIMEOUT_SENTINEL = "CATSPEAK_REQUEST_TIMEOUT"
 
 export function createFetchWithTimeout(timeoutMs = REQUEST_TIMEOUT_MS) {
@@ -65,6 +66,7 @@ export function createFetchWithTimeout(timeoutMs = REQUEST_TIMEOUT_MS) {
 
 export const fetchWithTimeout = createFetchWithTimeout(REQUEST_TIMEOUT_MS)
 export const fetchAiWithTimeout = createFetchWithTimeout(AI_REQUEST_TIMEOUT_MS)
+export const fetchPresentationWithTimeout = createFetchWithTimeout(PRESENTATION_CONVERSION_TIMEOUT_MS)
 
 // ─── Base Query ─────────────────────────────────────────────────────
 const coreQueryConfig = {
@@ -111,9 +113,13 @@ const coreAiBaseQuery = fetchBaseQuery({
   fetchFn: fetchAiWithTimeout,
 })
 
-const instructorBaseQuery = fetchBaseQuery({
+const corePresentationBaseQuery = fetchBaseQuery({
+  ...coreQueryConfig,
+  fetchFn: fetchPresentationWithTimeout,
+})
+
+const instructorQueryConfig = {
   baseUrl: import.meta.env.VITE_INSTRUCTOR_API_BASE_URL || "/api",
-  fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState }) => {
     const token = getState().auth.token
@@ -136,6 +142,16 @@ const instructorBaseQuery = fetchBaseQuery({
 
     return headers
   },
+}
+
+const instructorBaseQuery = fetchBaseQuery({
+  ...instructorQueryConfig,
+  fetchFn: fetchWithTimeout,
+})
+
+const instructorPresentationBaseQuery = fetchBaseQuery({
+  ...instructorQueryConfig,
+  fetchFn: fetchPresentationWithTimeout,
 })
 
 const aiBaseQuery = fetchBaseQuery({
@@ -708,11 +724,15 @@ const baseQueryWithReauth = createReauthBaseQuery(
 
     const activeQuery = isAiRoute
       ? aiBaseQuery
-      : isCoursesRoute
-        ? instructorBaseQuery
-        : extraOptions?.aiTimeout
-          ? coreAiBaseQuery
-          : baseQuery
+      : extraOptions?.presentationTimeout
+        ? isCoursesRoute
+          ? instructorPresentationBaseQuery
+          : corePresentationBaseQuery
+        : isCoursesRoute
+          ? instructorBaseQuery
+          : extraOptions?.aiTimeout
+            ? coreAiBaseQuery
+            : baseQuery
 
     return activeQuery(args, api, extraOptions)
   },

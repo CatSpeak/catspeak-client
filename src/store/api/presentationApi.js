@@ -155,6 +155,7 @@ export const presentationApi = baseApi.injectEndpoints({
           body: formData,
         }
       },
+      extraOptions: { presentationTimeout: true },
       invalidatesTags: ["RoomState"],
       transformResponse: unwrapApiData,
     }),
@@ -223,6 +224,7 @@ export const presentationApi = baseApi.injectEndpoints({
         url: `/teacher/classes/${encodeURIComponent(String(classId))}/materials/${encodeURIComponent(String(materialId))}/presentation-deck`,
         method: "POST",
       }),
+      extraOptions: { presentationTimeout: true },
       invalidatesTags: ["ClassMaterials"],
       transformResponse: unwrapApiData,
     }),
@@ -234,6 +236,7 @@ export const presentationApi = baseApi.injectEndpoints({
           method: "POST",
         }
       },
+      extraOptions: { presentationTimeout: true },
       invalidatesTags: ["PersonalMaterials"],
       transformResponse: unwrapApiData,
     }),

@@ -203,7 +203,7 @@ const PresentationStageTile = ({
     .replaceAll("{{total}}", () => String(pageCount))
   const presenterBadgeText = presenterName
     ? (stageCopy.presenterBadge || "{{name}} is presenting").replaceAll("{{name}}", () => presenterName)
-    : stageCopy.presenterBadge || "Presenting"
+    : (stageCopy.presenterBadge || "Presenting").replace(/[:：]\s*\{\{name\}\}|\{\{name\}\}/g, "").trim() || "Presenting"
   const stageStyle =
     zoom === "fit"
       ? undefined
