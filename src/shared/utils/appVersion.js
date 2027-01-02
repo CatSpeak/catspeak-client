@@ -1,6 +1,7 @@
 const RELOAD_STORAGE_KEY = "catspeak_version_reload"
 const PRELOAD_COOLDOWN_MS = 30_000
-const CHECK_THROTTLE_MS = 120_000
+const CHECK_THROTTLE_MS = 30_000
+const POLL_INTERVAL_MS = 120_000
 
 const CHUNK_ERROR_PATTERN =
   /dynamically imported module|Loading chunk|Importing a module script failed/i
@@ -9,6 +10,9 @@ let initialized = false
 let inActiveCall = false
 let lastCheckAt = 0
 let inFlightCheck = null
+let activeCheckFn = null
+let cleanupGuard = null
+let pollTimer = null
 
 export const getAppBuildId = () => {
   try {
@@ -23,7 +27,12 @@ export const isChunkLoadError = (error) =>
   CHUNK_ERROR_PATTERN.test(String(error?.message || error || ""))
 
 export const setAppInActiveCall = (active) => {
+  const wasInCall = inActiveCall
   inActiveCall = Boolean(active)
+  if (wasInCall && !inActiveCall && initialized) {
+    const check = activeCheckFn || checkForAppUpdate
+    void check({ force: true })
+  }
 }
 
 export const isAppInActiveCall = () => inActiveCall
@@ -119,36 +128,84 @@ export const checkForAppUpdate = async ({
   return inFlightCheck
 }
 
-export const initAppVersionGuard = () => {
+export const initAppVersionGuard = ({
+  checkFn = checkForAppUpdate,
+  pollIntervalMs = POLL_INTERVAL_MS,
+} = {}) => {
   if (initialized || typeof window === "undefined") return
   initialized = true
+  activeCheckFn = checkFn
 
-  window.addEventListener("vite:preloadError", (event) => {
+  const onPreloadError = (event) => {
     if (inActiveCall) return
     const triggered = reloadForNewVersion("preload")
     if (triggered && typeof event?.preventDefault === "function") {
       event.preventDefault()
     }
-  })
+  }
 
-  window.addEventListener("pageshow", (event) => {
+  const onPageShow = (event) => {
     if (event?.persisted) {
-      checkForAppUpdate({ force: true })
+      checkFn({ force: true })
     }
-  })
+  }
 
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        checkForAppUpdate()
-      }
-    })
+  // Covers macOS Cmd+Tab / multi-window focus where visibilitychange does not fire.
+  const onFocus = () => {
+    if (!inActiveCall) {
+      checkFn()
+    }
+  }
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === "visible") {
+      checkFn()
+    }
+  }
+
+  window.addEventListener("vite:preloadError", onPreloadError)
+  window.addEventListener("pageshow", onPageShow)
+  window.addEventListener("focus", onFocus)
+
+  const hasDocument = typeof document !== "undefined"
+  if (hasDocument) {
+    document.addEventListener("visibilitychange", onVisibilityChange)
+  }
+
+  if (pollIntervalMs > 0) {
+    pollTimer = setInterval(() => {
+      if (inActiveCall) return
+      if (hasDocument && document.visibilityState !== "visible") return
+      checkFn()
+    }, pollIntervalMs)
+  }
+
+  cleanupGuard = () => {
+    window.removeEventListener("vite:preloadError", onPreloadError)
+    window.removeEventListener("pageshow", onPageShow)
+    window.removeEventListener("focus", onFocus)
+    if (hasDocument) {
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+    if (pollTimer !== null) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
   }
 }
 
 export const __resetAppVersionGuardForTests = () => {
+  if (cleanupGuard) {
+    cleanupGuard()
+    cleanupGuard = null
+  }
   initialized = false
   inActiveCall = false
   lastCheckAt = 0
   inFlightCheck = null
+  activeCheckFn = null
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
 }

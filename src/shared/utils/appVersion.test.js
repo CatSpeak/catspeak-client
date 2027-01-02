@@ -92,4 +92,45 @@ describe("appVersion", () => {
     window.dispatchEvent(evt2)
     expect(reloadMock).toHaveBeenCalledTimes(1)
   })
+
+  it("triggers update check on window focus (macOS window/app switch) when outside a call", () => {
+    const checkSpy = vi.fn()
+    initAppVersionGuard({ checkFn: checkSpy, pollIntervalMs: 0 })
+
+    setAppInActiveCall(true)
+    window.dispatchEvent(new Event("focus"))
+    expect(checkSpy).not.toHaveBeenCalled()
+
+    setAppInActiveCall(false)
+    // Leaving a call forces an immediate check once initialized.
+    expect(checkSpy).toHaveBeenCalledTimes(1)
+    expect(checkSpy).toHaveBeenLastCalledWith({ force: true })
+
+    window.dispatchEvent(new Event("focus"))
+    expect(checkSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it("polls periodically only while visible and outside an active call", () => {
+    vi.useFakeTimers()
+    const checkSpy = vi.fn()
+    try {
+      initAppVersionGuard({ checkFn: checkSpy, pollIntervalMs: 60_000 })
+
+      vi.advanceTimersByTime(60_000)
+      expect(checkSpy).toHaveBeenCalledTimes(1)
+
+      setAppInActiveCall(true)
+      vi.advanceTimersByTime(60_000)
+      expect(checkSpy).toHaveBeenCalledTimes(1)
+
+      setAppInActiveCall(false)
+      expect(checkSpy).toHaveBeenCalledTimes(2)
+      expect(checkSpy).toHaveBeenLastCalledWith({ force: true })
+
+      vi.advanceTimersByTime(60_000)
+      expect(checkSpy).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
