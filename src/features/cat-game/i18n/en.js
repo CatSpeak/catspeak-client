@@ -1222,6 +1222,7 @@ export default {
       },
       exercise: {
         serverOffline: "You are offline. Check your connection and try again.",
+        serverSlow: "The AI is taking longer than usual, so no result yet. Tap Try again.",
         serverFailed: "The server hit an error and nothing was saved. Try again in a moment.",
         draftQueued:
           "You're offline, draft saved: {n} answers waiting to be checked. Keep going, they'll be sent when you're back online.",

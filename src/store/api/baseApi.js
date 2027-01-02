@@ -67,9 +67,8 @@ export const fetchWithTimeout = createFetchWithTimeout(REQUEST_TIMEOUT_MS)
 export const fetchAiWithTimeout = createFetchWithTimeout(AI_REQUEST_TIMEOUT_MS)
 
 // ─── Base Query ─────────────────────────────────────────────────────
-const baseQuery = fetchBaseQuery({
+const coreQueryConfig = {
   baseUrl: import.meta.env.VITE_API_BASE_URL || "/api",
-  fetchFn: fetchWithTimeout,
   paramsSerializer: defaultParamsSerializer,
   prepareHeaders: (headers, { getState, extraOptions }) => {
     if (!extraOptions?.skipAuthHeader) {
@@ -97,6 +96,19 @@ const baseQuery = fetchBaseQuery({
 
     return headers
   },
+}
+
+const baseQuery = fetchBaseQuery({
+  ...coreQueryConfig,
+  fetchFn: fetchWithTimeout,
+})
+
+// Core API endpoints that wait on an LLM (Cat Game speaking: AI scoring up to
+// 30s, gateway transcription) opt in with `extraOptions.aiTimeout` to get the
+// AI ceiling instead of the 15s REST one.
+const coreAiBaseQuery = fetchBaseQuery({
+  ...coreQueryConfig,
+  fetchFn: fetchAiWithTimeout,
 })
 
 const instructorBaseQuery = fetchBaseQuery({
@@ -698,7 +710,9 @@ const baseQueryWithReauth = createReauthBaseQuery(
       ? aiBaseQuery
       : isCoursesRoute
         ? instructorBaseQuery
-        : baseQuery
+        : extraOptions?.aiTimeout
+          ? coreAiBaseQuery
+          : baseQuery
 
     return activeQuery(args, api, extraOptions)
   },

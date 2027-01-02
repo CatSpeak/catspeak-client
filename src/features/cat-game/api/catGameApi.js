@@ -3,6 +3,8 @@ import { baseApi } from "@/store/api/baseApi"
 const post = (url, body) => ({ url, method: "POST", body })
 /** /v1/speaking/* mặc định đi sang ai-api (baseApi); luyện nói của game nằm ở core API (CatSpeakingController). */
 const CORE_API = { coreApi: true }
+/** Core API có chờ AI (chấm lượt nói tới 30 giây, chép giọng nói qua gateway): dùng mức chờ 45 giây của AI thay vì 15 giây. */
+const CORE_AI = { coreApi: true, aiTimeout: true }
 
 export const catGameApi = baseApi
   .enhanceEndpoints({ addTagTypes: ["CatProfile", "CatPath", "CatReview", "CatTopics", "CatBooks", "CatWrite"] })
@@ -57,7 +59,7 @@ export const catGameApi = baseApi
         query: ({ examId, setNo, ...body }) =>
           post(`/v1/exams/${encodeURIComponent(examId)}/sets/${setNo}/start`, body),
       }),
-      // POST: lưu câu trả lời của một câu trong lượt làm bài đang mở.    
+      // POST: lưu câu trả lời của một câu trong lượt làm bài đang mở.
       answerExam: builder.mutation({
         query: ({ attemptId, ...body }) => post(`/v1/exams/attempts/${attemptId}/answer`, body),
       }),
@@ -71,11 +73,11 @@ export const catGameApi = baseApi
         query: ({ lang }) => ({ url: "/v1/exams/skill-drills", params: { lang } }),
         providesTags: ["CatProfile"],
       }),
-      // GET: câu hỏi của một bài luyện kỹ năng. 
+      // GET: câu hỏi của một bài luyện kỹ năng.
       getSkillDrill: builder.query({
         query: (drillId) => `/v1/exams/skill-drills/${drillId}`,
       }),
-      // POST: nộp toàn bộ câu trả lời bài luyện kỹ năng; server chấm, trả đáp án đúng, sao, XP, cá. 
+      // POST: nộp toàn bộ câu trả lời bài luyện kỹ năng; server chấm, trả đáp án đúng, sao, XP, cá.
       completeSkillDrill: builder.mutation({
         query: ({ drillId, ...body }) => post(`/v1/exams/skill-drills/${drillId}/complete`, body),
         invalidatesTags: (result) => (result ? ["CatProfile"] : []),
@@ -94,7 +96,7 @@ export const catGameApi = baseApi
           form.append("lang", lang)
           return { url: "/v1/speaking/transcribe", method: "POST", body: form }
         },
-        extraOptions: CORE_API,
+        extraOptions: CORE_AI,
       }),
       // POST: mở phiên hội thoại theo một kịch bản, trả `sessionId` và lượt đầu tiên.
       startSpeaking: builder.mutation({
@@ -104,19 +106,19 @@ export const catGameApi = baseApi
       // POST: gửi câu người học nói ở một lượt (hoặc bỏ qua); server chấm điểm lượt và trả lượt tiếp theo.
       speakingTurn: builder.mutation({
         query: ({ sessionId, ...body }) => post(`/v1/speaking/sessions/${sessionId}/turn`, body),
-        extraOptions: CORE_API,
+        extraOptions: CORE_AI,
       }),
-      // POST: kết thúc phiên hội thoại; trả điểm trung bình và thưởng. 
+      // POST: kết thúc phiên hội thoại; trả điểm trung bình và thưởng.
       finishSpeaking: builder.mutation({
         query: ({ sessionId, ...body }) => post(`/v1/speaking/sessions/${sessionId}/finish`, body),
-        extraOptions: CORE_API,
+        extraOptions: CORE_AI,
         invalidatesTags: ["CatProfile"],
       }),
-      // POST: mở một ván minigame chơi một mình (`game`: wordle, spelling-bee, word-chain, escape-room…). 
+      // POST: mở một ván minigame chơi một mình (`game`: wordle, spelling-bee, word-chain, escape-room…).
       startSolo: builder.mutation({
         query: ({ game, ...body }) => post(`/v1/games/solo/${game}/start`, body),
       }),
-      // POST: một lượt trong ván minigame đang mở (`action`: guess, hint, submit, move, solve-object, unlock…). 
+      // POST: một lượt trong ván minigame đang mở (`action`: guess, hint, submit, move, solve-object, unlock…).
       soloAction: builder.mutation({
         query: ({ game, sessionId, action, ...body }) => post(`/v1/games/solo/${game}/${sessionId}/${action}`, body),
         invalidatesTags: (result) => (result?.reward ? ["CatProfile"] : []),
@@ -125,12 +127,12 @@ export const catGameApi = baseApi
       abandonSolo: builder.mutation({
         query: (sessionId) => post(`/v1/games/solo/sessions/${sessionId}/abandon`, {}),
       }),
-      // GET: danh sách phòng của minigame thoát phòng theo ngôn ngữ, kèm số sao đã đạt. 
+      // GET: danh sách phòng của minigame thoát phòng theo ngôn ngữ, kèm số sao đã đạt.
       getEscapeRooms: builder.query({
         query: ({ lang }) => ({ url: "/v1/games/solo/escape-room/rooms", params: { lang } }),
         providesTags: ["CatProfile"],
       }),
-      // GET: tổng quan tiến độ của ngôn ngữ (XP, bài đã học, % từng cấp) cho trang Tiến độ. 
+      // GET: tổng quan tiến độ của ngôn ngữ (XP, bài đã học, % từng cấp) cho trang Tiến độ.
       getProgressSummary: builder.query({
         query: ({ lang }) => ({ url: "/v1/games/progress/summary", params: { lang } }),
         providesTags: ["CatProfile"],
@@ -140,42 +142,42 @@ export const catGameApi = baseApi
         query: ({ days }) => ({ url: "/v1/games/streak/calendar", params: { days } }),
         providesTags: ["CatProfile"],
       }),
-      // GET: hộ chiếu ngôn ngữ: cấp đã mở và tiến độ từng cấp của ngôn ngữ. 
+      // GET: hộ chiếu ngôn ngữ: cấp đã mở và tiến độ từng cấp của ngôn ngữ.
       getPassport: builder.query({
         query: ({ lang }) => ({ url: "/v1/games/passport", params: { lang } }),
         providesTags: ["CatPath"],
       }),
-      // GET: danh sách thành tích, cái nào đã đạt và tiến độ cái chưa đạt. 
+      // GET: danh sách thành tích, cái nào đã đạt và tiến độ cái chưa đạt.
       getAchievements: builder.query({
         query: () => "/v1/games/achievements",
         providesTags: ["CatProfile"],
       }),
-      // GET: nhiệm vụ trong ngày và tiến độ từng nhiệm vụ. 
+      // GET: nhiệm vụ trong ngày và tiến độ từng nhiệm vụ.
       getDailyMissions: builder.query({
         query: () => "/v1/games/missions/daily",
         providesTags: ["CatProfile"],
       }),
-      // POST: nhận thưởng của một nhiệm vụ ngày đã hoàn thành. 
+      // POST: nhận thưởng của một nhiệm vụ ngày đã hoàn thành.
       claimDailyMission: builder.mutation({
         query: ({ missionId, ...body }) => post(`/v1/games/missions/daily/${missionId}/claim`, body),
         invalidatesTags: ["CatProfile"],
       }),
-      // GET: dữ liệu mở game: hồ sơ (XP, cá, tim, streak, cài đặt), số dư CatXu, sự kiện, bài tiếp theo, số mục cần ôn. Gọi một lần khi vào game. 
+      // GET: dữ liệu mở game: hồ sơ (XP, cá, tim, streak, cài đặt), số dư CatXu, sự kiện, bài tiếp theo, số mục cần ôn. Gọi một lần khi vào game.
       getCatGameBootstrap: builder.query({
         query: () => "/v1/games/bootstrap",
         providesTags: ["CatProfile"],
       }),
-      // PUT: lưu cài đặt game của người học (ngôn ngữ, mục tiêu ngày, âm thanh, giọng đọc…). 
+      // PUT: lưu cài đặt game của người học (ngôn ngữ, mục tiêu ngày, âm thanh, giọng đọc…).
       updateCatGamePreferences: builder.mutation({
         query: (body) => ({ url: "/v1/games/profile/preferences", method: "PUT", body }),
         invalidatesTags: ["CatProfile"],
       }),
-      // GET: ví CatXu: số dư, tổng đã kiếm và CatXu kiếm được 7 ngày qua (trang Ví). 
+      // GET: ví CatXu: số dư, tổng đã kiếm và CatXu kiếm được 7 ngày qua (trang Ví).
       getCatXuWallet: builder.query({
         query: () => "/v1/games/catxu/wallet",
         providesTags: ["CatProfile"],
       }),
-      // GET: lịch sử giao dịch CatXu, phân trang bằng `cursor`. 
+      // GET: lịch sử giao dịch CatXu, phân trang bằng `cursor`.
       getCatXuTransactions: builder.query({
         query: ({ cursor, limit = 20 }) => ({
           url: "/v1/games/catxu/transactions",
@@ -183,7 +185,7 @@ export const catGameApi = baseApi
         }),
         providesTags: ["CatProfile"],
       }),
-      // GET: cấu hình game từ server (tỉ lệ XP → CatXu, giới hạn chống cày, thưởng theo bài…). 
+      // GET: cấu hình game từ server (tỉ lệ XP → CatXu, giới hạn chống cày, thưởng theo bài…).
       getCatGameRuntimeConfig: builder.query({
         query: () => "/v1/games/config/runtime",
       }),
@@ -205,7 +207,7 @@ export const catGameApi = baseApi
       postCatGameEvents: builder.mutation({
         query: (body) => post("/v1/games/analytics/events", body),
       }),
-      // POST: tạo hồ sơ game cho tài khoản chưa qua onboarding, với ngôn ngữ đang mở. 
+      // POST: tạo hồ sơ game cho tài khoản chưa qua onboarding, với ngôn ngữ đang mở.
       catGameQuickstart: builder.mutation({
         query: (body) => post("/v1/games/onboarding/quickstart", body),
         invalidatesTags: ["CatProfile"],
@@ -215,74 +217,74 @@ export const catGameApi = baseApi
       getLearnModes: builder.query({
         query: ({ lang }) => ({ url: "/v1/learn/modes", params: { lang } }),
       }),
-      // GET: Lộ trình học của một cấp: các unit, bài trong unit và trạng thái khóa/mở/đã xong. 
+      // GET: Lộ trình học của một cấp: các unit, bài trong unit và trạng thái khóa/mở/đã xong.
       getLearnPath: builder.query({
         query: ({ lang, level }) => ({ url: "/v1/learn/path", params: { lang, level } }),
         providesTags: ["CatPath"],
       }),
-      // GET: sổ tay ngữ pháp, từ vựng của một unit. 
+      // GET: sổ tay ngữ pháp, từ vựng của một unit.
       getUnitHandbook: builder.query({
         query: (unitId) => `/v1/learn/units/${unitId}/handbook`,
       }),
-      // POST: mở một lượt học bài trên Lộ trình, trả câu hỏi của bài. 
+      // POST: mở một lượt học bài trên Lộ trình, trả câu hỏi của bài.
       startLesson: builder.mutation({
         query: ({ lessonId, ...body }) => post(`/v1/learn/lessons/${lessonId}/start`, body),
       }),
-      // POST: gửi câu trả lời một câu trong bài; server chấm ngay, câu sai vào Review Bank. 
+      // POST: gửi câu trả lời một câu trong bài; server chấm ngay, câu sai vào Review Bank.
       answerLesson: builder.mutation({
         query: ({ lessonId, ...body }) => post(`/v1/learn/lessons/${lessonId}/answer`, body),
         // Câu sai vào Review Bank ở server, kể cả khi bỏ bài giữa chừng.
         invalidatesTags: (result) => (result && !result.correct ? ["CatReview"] : []),
       }),
-      // POST: hoàn thành bài; server tính sao, XP, cá và mở bài tiếp theo. 
+      // POST: hoàn thành bài; server tính sao, XP, cá và mở bài tiếp theo.
       completeLesson: builder.mutation({
         query: ({ lessonId, ...body }) => post(`/v1/learn/lessons/${lessonId}/complete`, body),
         invalidatesTags: ["CatPath", "CatProfile", "CatTopics"],
       }),
-      // POST: mở bài kiểm tra nhảy tới unit đích (bỏ qua các unit trước). 
+      // POST: mở bài kiểm tra nhảy tới unit đích (bỏ qua các unit trước).
       startJump: builder.mutation({
         query: ({ unitId, ...body }) => post(`/v1/learn/units/${unitId}/jump/start`, body),
       }),
-      // POST: nộp bài nhảy unit; đạt thì server mở khóa tới unit đích. 
+      // POST: nộp bài nhảy unit; đạt thì server mở khóa tới unit đích.
       submitJump: builder.mutation({
         query: ({ unitId, ...body }) => post(`/v1/learn/units/${unitId}/jump/submit`, body),
         invalidatesTags: (result) => (result?.status === "passed" ? ["CatPath", "CatProfile"] : []),
       }),
-      // POST: mở Thử thách của cấp (đề tổng hợp từ các bài đã học). 
+      // POST: mở Thử thách của cấp (đề tổng hợp từ các bài đã học).
       startChallenge: builder.mutation({
         query: (body) => post("/v1/learn/challenges/start", body),
       }),
-      
-      // POST: nộp Thử thách; trả kết quả và thưởng. 
+
+      // POST: nộp Thử thách; trả kết quả và thưởng.
       submitChallenge: builder.mutation({
         query: (body) => post("/v1/learn/challenges/submit", body),
         invalidatesTags: ["CatPath", "CatProfile"],
       }),
 
-      // GET: danh sách chủ đề học theo ngôn ngữ kèm tiến độ từng chủ đề. 
+      // GET: danh sách chủ đề học theo ngôn ngữ kèm tiến độ từng chủ đề.
       getTopics: builder.query({
         query: ({ lang }) => ({ url: "/v1/learn/topics", params: { lang } }),
         providesTags: ["CatTopics"],
       }),
 
-      // GET: các bài trong một chủ đề và trạng thái từng bài. 
+      // GET: các bài trong một chủ đề và trạng thái từng bài.
       getTopicLessons: builder.query({
         query: ({ code, lang }) => ({ url: `/v1/learn/topics/${encodeURIComponent(code)}/lessons`, params: { lang } }),
         providesTags: ["CatTopics"],
       }),
 
-      // GET: Review Bank: các mục đã trả lời sai cần ôn, số lần đúng liên tiếp của từng mục. 
+      // GET: Review Bank: các mục đã trả lời sai cần ôn, số lần đúng liên tiếp của từng mục.
       getReviewBank: builder.query({
         query: ({ lang }) => ({ url: "/v1/learn/review/bank", params: { lang } }),
         providesTags: ["CatReview"],
       }),
 
-      // POST: mở Review Challenge với tối đa 5 mục sai nhiều nhất. 
+      // POST: mở Review Challenge với tối đa 5 mục sai nhiều nhất.
       startReviewChallenge: builder.mutation({
         query: (body) => post("/v1/learn/review/challenge/start", body),
       }),
 
-      // POST: nộp Review Challenge; mục đúng đủ số lần liên tiếp thì thành thạo, hồi 1 tim. 
+      // POST: nộp Review Challenge; mục đúng đủ số lần liên tiếp thì thành thạo, hồi 1 tim.
       completeReviewChallenge: builder.mutation({
         query: (body) => post("/v1/learn/review/challenge/complete", body),
         invalidatesTags: ["CatReview", "CatProfile"],
