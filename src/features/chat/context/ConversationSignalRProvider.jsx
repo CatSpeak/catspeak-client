@@ -19,6 +19,7 @@ const HUB_EVENTS = [
   "NewMessage",
   "MessageRead",
   "MessageRecalled",
+  "MessageDeletedForMe",
   "ConversationRead",
   "ReadReceipt",
   "UserTyping",

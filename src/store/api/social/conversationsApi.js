@@ -143,6 +143,7 @@ export const conversationsApi = socialApi.injectEndpoints({
       invalidatesTags: (result, error, { conversationId }) => [
         { type: "Messages", id: Number(conversationId) },
         { type: "Messages", id: String(conversationId) },
+        "Conversations",
       ],
     }),
 
@@ -312,9 +313,22 @@ export const conversationsApi = socialApi.injectEndpoints({
 
     // Get shared media / files / links / audio gallery for a conversation
     getConversationMedia: builder.query({
-      query: ({ conversationId, type = "all", beforeId, limit = 30 }) => {
+      query: ({
+        conversationId,
+        type = "all",
+        beforeId,
+        limit = 30,
+        senderId,
+        fromDate,
+        toDate,
+      }) => {
         const params = { type, limit }
         if (beforeId !== undefined && beforeId !== null) params.beforeId = beforeId
+        if (senderId !== undefined && senderId !== null && senderId !== "") {
+          params.senderId = senderId
+        }
+        if (fromDate) params.fromDate = fromDate
+        if (toDate) params.toDate = toDate
         return {
           url: `/chat/conversations/${conversationId}/media`,
           params,
@@ -527,6 +541,230 @@ export const conversationsApi = socialApi.injectEndpoints({
       }),
       invalidatesTags: ["Conversations"],
     }),
+
+    // PUT /api/chat/conversations/{conversationId}/mute — Mute (optionally timed) or unmute notifications
+    setConversationMute: builder.mutation({
+      query: ({ conversationId, isMuted, durationMinutes = null }) => ({
+        url: `/chat/conversations/${conversationId}/mute`,
+        method: "PUT",
+        body: {
+          isMuted,
+          ...(isMuted && durationMinutes ? { durationMinutes } : {}),
+        },
+      }),
+      async onQueryStarted(
+        { conversationId, isMuted, durationMinutes = null },
+        { dispatch, queryFulfilled },
+      ) {
+        const optimisticUntil =
+          isMuted && durationMinutes
+            ? new Date(Date.now() + durationMinutes * 60_000).toISOString()
+            : null
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData("getConversations", undefined, (draft) => {
+            const list = Array.isArray(draft) ? draft : draft?.data || []
+            const target = list.find(
+              (c) => String(c.conversationId ?? c.id) === String(conversationId),
+            )
+            if (target) {
+              target.isMuted = isMuted
+              target.mutedUntilUtc = optimisticUntil
+            }
+          }),
+        )
+        try {
+          const { data } = await queryFulfilled
+          if (data && "mutedUntilUtc" in data) {
+            dispatch(
+              conversationsApi.util.updateQueryData("getConversations", undefined, (draft) => {
+                const list = Array.isArray(draft) ? draft : draft?.data || []
+                const target = list.find(
+                  (c) => String(c.conversationId ?? c.id) === String(conversationId),
+                )
+                if (target) {
+                  target.isMuted = Boolean(data.isMuted)
+                  target.mutedUntilUtc = data.mutedUntilUtc || null
+                }
+              }),
+            )
+          }
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // PUT /api/chat/conversations/{conversationId}/clear — Clear / delete chat history for current user
+    clearConversation: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/clear`,
+        method: "PUT",
+      }),
+      invalidatesTags: (result, error, conversationId) => [
+        "Conversations",
+        { type: "Messages", id: Number(conversationId) },
+        { type: "Messages", id: String(conversationId) },
+      ],
+    }),
+
+    // POST /api/chat/conversations/{conversationId}/report — Report conversation
+    reportConversation: builder.mutation({
+      query: ({ conversationId, ...body }) => ({
+        url: `/chat/conversations/${conversationId}/report`,
+        method: "POST",
+        body,
+      }),
+    }),
+
+    // POST /api/chat/conversations/{conversationId}/block — Block 1-on-1 peer
+    blockConversationPeer: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/block`,
+        method: "POST",
+      }),
+      async onQueryStarted(conversationId, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData(
+            "getConversations",
+            undefined,
+            (draft) => {
+              const target = draft.find(
+                (c) =>
+                  Number(c.conversationId ?? c.id) === Number(conversationId),
+              )
+              if (target) {
+                target.isBlockedByMe = true
+              }
+            },
+          ),
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations", "Friendship", "Friend"],
+    }),
+
+    // DELETE /api/chat/conversations/{conversationId}/block — Unblock 1-on-1 peer
+    unblockConversationPeer: builder.mutation({
+      query: (conversationId) => ({
+        url: `/chat/conversations/${conversationId}/block`,
+        method: "DELETE",
+      }),
+      async onQueryStarted(conversationId, { dispatch, queryFulfilled }) {
+        const patchResult = dispatch(
+          conversationsApi.util.updateQueryData(
+            "getConversations",
+            undefined,
+            (draft) => {
+              const target = draft.find(
+                (c) =>
+                  Number(c.conversationId ?? c.id) === Number(conversationId),
+              )
+              if (target) {
+                target.isBlockedByMe = false
+              }
+            },
+          ),
+        )
+        try {
+          await queryFulfilled
+        } catch {
+          patchResult.undo()
+        }
+      },
+      invalidatesTags: ["Conversations", "Friendship", "Friend"],
+    }),
+
+    // Create a poll in a group conversation
+    createPoll: builder.mutation({
+      query: ({ conversationId, question, options, allowMultiple = false }) => ({
+        url: `/chat/conversations/${conversationId}/polls`,
+        method: "POST",
+        body: { question, options, allowMultiple },
+      }),
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // Edit a group poll
+    updatePoll: builder.mutation({
+      query: ({ conversationId, messageId, question, options, allowMultiple }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}`,
+        method: "PUT",
+        body: { question, options, allowMultiple },
+      }),
+      invalidatesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
+    }),
+
+    // Vote / toggle votes on a group poll
+    votePoll: builder.mutation({
+      query: ({ conversationId, messageId, optionIds }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/vote`,
+        method: "POST",
+        body: { optionIds },
+      }),
+      invalidatesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
+    }),
+
+    // Get paginated voters for a group poll
+    getPollVoters: builder.query({
+      query: ({ conversationId, messageId, optionId, offset = 0, limit = 30 }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/voters`,
+        params: {
+          ...(optionId && optionId !== "all" ? { optionId } : {}),
+          offset,
+          limit,
+        },
+      }),
+      providesTags: (result, error, { messageId }) => [
+        { type: "PollVoters", id: Number(messageId) },
+        { type: "PollVoters", id: String(messageId) },
+      ],
+    }),
+
+    // Close a group poll
+    closePoll: builder.mutation({
+      query: ({ conversationId, messageId }) => ({
+        url: `/chat/conversations/${conversationId}/polls/${messageId}/close`,
+        method: "POST",
+      }),
+    }),
+
+    // Create a reminder in a 1-1 or group conversation
+    createReminder: builder.mutation({
+      query: ({ conversationId, title, note, remindAtUtc }) => ({
+        url: `/chat/conversations/${conversationId}/reminders`,
+        method: "POST",
+        body: { title, note, remindAtUtc },
+      }),
+      invalidatesTags: ["Conversations"],
+    }),
+
+    // Edit a scheduled reminder
+    updateReminder: builder.mutation({
+      query: ({ conversationId, messageId, title, note, remindAtUtc }) => ({
+        url: `/chat/conversations/${conversationId}/reminders/${messageId}`,
+        method: "PUT",
+        body: { title, note, remindAtUtc },
+      }),
+    }),
+
+    // Cancel a reminder
+    cancelReminder: builder.mutation({
+      query: ({ conversationId, messageId }) => ({
+        url: `/chat/conversations/${conversationId}/reminders/${messageId}`,
+        method: "DELETE",
+      }),
+    }),
   }),
 })
 
@@ -579,4 +817,18 @@ export const {
   usePreviewGroupInviteQuery,
   useLazyPreviewGroupInviteQuery,
   useJoinGroupViaInviteMutation,
+  useSetConversationMuteMutation,
+  useClearConversationMutation,
+  useReportConversationMutation,
+  useBlockConversationPeerMutation,
+  useUnblockConversationPeerMutation,
+  useCreatePollMutation,
+  useUpdatePollMutation,
+  useVotePollMutation,
+  useGetPollVotersQuery,
+  useLazyGetPollVotersQuery,
+  useClosePollMutation,
+  useCreateReminderMutation,
+  useUpdateReminderMutation,
+  useCancelReminderMutation,
 } = conversationsApi

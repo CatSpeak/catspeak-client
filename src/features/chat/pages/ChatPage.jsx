@@ -8,6 +8,7 @@ import ChatSidebar from "../components/ChatSidebar"
 import ChatArea from "../components/ChatArea"
 import ChatUserPanel from "../components/ChatUserPanel"
 import NewChatModal from "../components/modals/NewChatModal"
+import AddMembersModal from "../components/modals/AddMembersModal"
 import FileSizeLimitModal from "../components/modals/FileSizeLimitModal"
 import { useAuth } from "@/features/auth"
 import { useGetUserProfileQuery } from "@/store/api/userApi"
@@ -17,6 +18,11 @@ import useMessageSignalR from "@/features/chat/hooks/useMessageSignalR"
 import useChatMessageActions from "@/features/chat/hooks/useChatMessageActions"
 import useChatMessages from "@/features/chat/hooks/useChatMessages"
 import useChatConversations from "@/features/chat/hooks/useChatConversations"
+import {
+  getConversationDraft,
+  setConversationDraft,
+  clearConversationDraft,
+} from "../utils/chatDraftStorage"
 import { EmptyState } from "@/shared/components/ui/indicators"
 import useMediaQuery from "@/shared/hooks/useMediaQuery"
 import { useLanguage } from "@/shared/context/LanguageContext"
@@ -63,8 +69,29 @@ const ChatPage = () => {
   const [searchQuery, setSearchQuery] = useState("")
   const [showInfoPanel, setShowInfoPanel] = useState(false)
   const [infoPanelView, setInfoPanelView] = useState("main")
-  const [inputValue, setInputValue] = useState("")
+  const [draftSyncConvId, setDraftSyncConvId] = useState(selectedId)
+  const [inputValue, setInputValue] = useState(() =>
+    getConversationDraft(selectedId),
+  )
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
+  const [isQuickAddMembersOpen, setIsQuickAddMembersOpen] = useState(false)
+
+  // Restore saved draft immediately whenever active conversation changes
+  if (selectedId !== draftSyncConvId) {
+    setDraftSyncConvId(selectedId)
+    setInputValue(getConversationDraft(selectedId))
+  }
+
+  const handleInputChange = useCallback(
+    (nextVal) => {
+      const text = typeof nextVal === "string" ? nextVal : nextVal?.target?.value ?? ""
+      setInputValue(text)
+      if (selectedId) {
+        setConversationDraft(selectedId, text)
+      }
+    },
+    [selectedId],
+  )
 
   // ── Chat Custom Hooks ──────────────────────────────────
   const {
@@ -84,6 +111,12 @@ const ChatPage = () => {
     resetToLatest,
     optimisticEditMessage,
     optimisticToggleReaction,
+    addOptimisticMessage,
+    resolveOptimisticMessage,
+    failOptimisticMessage,
+    retryOptimisticMessageMarkSending,
+    removeOptimisticMessage,
+    removeMessageLocal,
   } = useChatMessages(queryId)
 
   const {
@@ -93,6 +126,8 @@ const ChatPage = () => {
     isFetchingConversations,
     isConversationsError,
     refetchConversations,
+    unreadCountAtOpen,
+    clearUnreadDivider,
   } = useChatConversations(queryId, accumulatedMessagesCount)
 
   const isConversationUnavailable =
@@ -113,13 +148,22 @@ const ChatPage = () => {
     handleSendVoice: sendVoiceAction,
     handleRetryUpload,
     handleCancelUpload,
-    handleDeleteForMe,
+    handleDeleteForMe: deleteForMeAction,
     handleRecall,
     handleEditMessage: editMessageAction,
     handleToggleReaction: toggleReactionAction,
     handlePinMessage,
     handleUnpinMessage,
   } = useChatMessageActions(selectedId)
+
+  const handleDeleteForMe = useCallback(
+    async (message) => {
+      const msgId = message?.id || message?.messageId
+      await deleteForMeAction(message)
+      if (msgId) removeMessageLocal(msgId)
+    },
+    [deleteForMeAction, removeMessageLocal],
+  )
 
   const handleEditMessage = useCallback(
     async (message, newContent) => {
@@ -173,7 +217,6 @@ const ChatPage = () => {
   const handleSelectConversation = useCallback(
     (convId) => {
       navigate(`/chat/${convId}`)
-      setInputValue("")
       setInfoPanelView("main")
       handleCancelReply()
     },
@@ -238,15 +281,129 @@ const ChatPage = () => {
   }, [showInfoPanel, isWideScreen])
 
   const handleSend = useCallback(
-    async (text, file, extraOptions) => {
-      const result = await sendAction(text, file, extraOptions)
-      setInputValue("")
+    async (text, file, extraOptions = {}) => {
       if (hasMoreAfter || isViewingAroundWindow) {
         resetToLatest()
       }
-      return result
+      clearUnreadDivider()
+
+      // Media uploads (single or multi-file array) use MediaUploadBubble progress flow
+      const hasFiles = Array.isArray(file) ? file.length > 0 : Boolean(file)
+      if (hasFiles) {
+        const result = await sendAction(text, file, extraOptions)
+        setInputValue("")
+        clearConversationDraft(selectedId)
+        return result
+      }
+
+      const trimmed = (text || "").trim()
+      if (!trimmed || !selectedId) return
+
+      // Optimistic UI for text messages (0ms instant render + retry on failure)
+      const clientMessageId =
+        extraOptions.clientMessageId ||
+        (typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+
+      const currentReply = replyingTo
+      const parentMessageId =
+        currentReply?.id || currentReply?.messageId || null
+
+      setInputValue("")
+      clearConversationDraft(selectedId)
+      handleCancelReply()
+
+      addOptimisticMessage({
+        conversationId: selectedId,
+        content: trimmed,
+        messageType: extraOptions.messageType || "Text",
+        clientMessageId,
+        sender: currentUser,
+        parentMessageId,
+        replyToMessage: currentReply,
+        mentionedAccountIds: extraOptions.mentionedAccountIds || [],
+        retryPayload: {
+          text: trimmed,
+          extraOptions: {
+            ...extraOptions,
+            clientMessageId,
+            parentMessageId,
+          },
+        },
+      })
+
+      sendAction(trimmed, null, {
+        ...extraOptions,
+        clientMessageId,
+        parentMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
     },
-    [hasMoreAfter, isViewingAroundWindow, resetToLatest, sendAction],
+    [
+      hasMoreAfter,
+      isViewingAroundWindow,
+      resetToLatest,
+      sendAction,
+      selectedId,
+      replyingTo,
+      handleCancelReply,
+      addOptimisticMessage,
+      currentUser,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+      clearUnreadDivider,
+    ],
+  )
+
+  const handleRetryFailedMessage = useCallback(
+    (failedMsg) => {
+      const clientMessageId = failedMsg?.clientMessageId
+      const payload = failedMsg?._retryPayload
+      if (!clientMessageId || !payload?.text) return
+
+      retryOptimisticMessageMarkSending(clientMessageId)
+      sendAction(payload.text, null, {
+        ...(payload.extraOptions || {}),
+        clientMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
+    },
+    [
+      retryOptimisticMessageMarkSending,
+      sendAction,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+    ],
+  )
+
+  const handleDiscardFailedMessage = useCallback(
+    (failedMsg) => {
+      if (failedMsg?.clientMessageId) {
+        removeOptimisticMessage(failedMsg.clientMessageId)
+      }
+    },
+    [removeOptimisticMessage],
   )
 
   const handleSendVoice = useCallback(
@@ -260,7 +417,7 @@ const ChatPage = () => {
   )
 
   return (
-    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-56px-6rem)] md:h-[calc(100dvh-56px-5rem)] min-h-0 overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
+    <FluentAnimation className="flex lg:gap-4 lg:p-4 h-[calc(100dvh-56px)] min-h-0 overflow-hidden bg-primary2 dark:bg-[#0F0F0F]">
       {/* ── Sidebar ──────────────────────────────────── */}
       <div
         className={`${selectedId ? "hidden lg:flex" : "flex"} flex-col w-full lg:w-[360px] shrink-0 min-h-0`}
@@ -321,13 +478,19 @@ const ChatPage = () => {
           messages={activeMessages}
           currentUser={currentUser}
           inputValue={inputValue}
-          onInputChange={setInputValue}
+          onInputChange={handleInputChange}
+          unreadCountAtOpen={unreadCountAtOpen}
           onSend={handleSend}
           onSendVoice={handleSendVoice}
           onBack={handleBack}
           backLabel={classBackTarget ? (t?.chat?.backToClass || "Quay lại lớp") : undefined}
           onToggleInfo={handleToggleInfo}
           onToggleSearch={handleToggleSearch}
+          onAddMembers={
+            activeConversation?.isGroup
+              ? () => setIsQuickAddMembersOpen(true)
+              : undefined
+          }
           isSearchOpen={showInfoPanel && infoPanelView === "search"}
           showInfoActive={showInfoPanel}
           friendOnlineStatus={friendOnlineStatus}
@@ -362,6 +525,8 @@ const ChatPage = () => {
           pendingUpload={pendingUpload}
           onRetryUpload={handleRetryUpload}
           onCancelUpload={handleCancelUpload}
+          onRetryFailedMessage={handleRetryFailedMessage}
+          onDiscardFailedMessage={handleDiscardFailedMessage}
         />
         )
       ) : (
@@ -454,6 +619,19 @@ const ChatPage = () => {
         onClose={() => setIsNewChatOpen(false)}
         onConversationCreated={handleSelectConversation}
       />
+
+      {/* ── Quick Add Members Modal (from ChatHeader) ── */}
+      {activeConversation?.isGroup && (
+        <AddMembersModal
+          open={isQuickAddMembersOpen}
+          onClose={() => setIsQuickAddMembersOpen(false)}
+          conversationId={activeConversation.id}
+          currentUser={currentUser}
+          groupParticipantIds={(activeConversation.participants || []).map(
+            (p) => p.accountId || p.id,
+          )}
+        />
+      )}
 
       {/* ── File Size Limit Modal ────────────────────── */}
       <FileSizeLimitModal

@@ -118,4 +118,21 @@ describe("New group conversations stay in the sidebar", () => {
     expect(html).toContain("Nhóm dự án")
     expect(html).toContain("Nhóm câu lạc bộ")
   })
+
+  it("renders all 4 Figma filter tabs (All, Community, Groups, Unread)", () => {
+    const html = renderSidebar([
+      {
+        conversationId: 601,
+        isGroup: false,
+        friend: { username: "Alice" },
+        lastMessage: "Hello",
+        unreadCount: 2,
+      },
+    ])
+
+    expect(html).toContain(">Tất cả<")
+    expect(html).toContain(">Cộng đồng<")
+    expect(html).toContain(">Nhóm<")
+    expect(html).toContain(">Chưa đọc<")
+  })
 })

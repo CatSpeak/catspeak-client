@@ -3,22 +3,36 @@ import { X, RotateCw, Loader2 } from "lucide-react"
 import { getFileIcon } from "@/features/courses/components/lecture-hall/utils/fileUtils"
 import ListItem from "@/shared/components/ui/ListItem"
 import { IconButton } from "@/shared/components/ui/buttons"
+import { useLanguage } from "@/shared/context/LanguageContext"
 
 /**
  * MediaUploadBubble — renders a pending/uploading media card in the chat stream.
- * Displays "Đang gửi..." with a spinning loading indicator during upload.
+ * Displays batch progress ("Đang gửi tệp 2/5...") when uploading multiple attachments.
  */
 const MediaUploadBubble = ({ pendingUpload, onRetry, onCancel }) => {
+  const { t } = useLanguage()
   if (!pendingUpload) return null
 
   const {
     fileName = "Attachment",
     status = "uploading",
     errorMsg = null,
+    currentIndex = 1,
+    totalCount = 1,
   } = pendingUpload
 
   const isUploading = status === "uploading"
   const isError = status === "error"
+
+  const uploadingLabel =
+    totalCount > 1
+      ? (
+          t?.chat?.uploadingBatch ||
+          "Đang gửi tệp {{current}}/{{total}}..."
+        )
+          .replace("{{current}}", String(currentIndex))
+          .replace("{{total}}", String(totalCount))
+      : t?.chat?.sending || "Đang gửi..."
 
   return (
     <div className="mt-3 flex flex-col gap-1 items-end group relative w-full">
@@ -62,7 +76,9 @@ const MediaUploadBubble = ({ pendingUpload, onRetry, onCancel }) => {
           <p className="font-semibold text-gray-900 dark:text-white truncate m-0">{fileName}</p>
 
           {isUploading ? (
-            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] m-0">Đang gửi...</p>
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] m-0">
+              {uploadingLabel}
+            </p>
           ) : isError ? (
             <p className="text-sm text-red-500 dark:text-red-400 font-semibold truncate m-0">
               {errorMsg || "Upload failed"}

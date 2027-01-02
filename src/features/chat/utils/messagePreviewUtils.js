@@ -20,12 +20,73 @@ export const getMessagePreview = (msg, t) => {
     return t?.chat?.recalledMessage || "Tin nhắn đã bị thu hồi"
   }
 
+  const msgType = String(msg.messageType || "").toLowerCase()
   const rawText = msg.content || msg.messageContent
+
+  if (msgType === "contact" || msgType === "8") {
+    let contactName = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        contactName = parsed?.nickname || parsed?.username || parsed?.name || ""
+      } catch {
+        contactName = ""
+      }
+    }
+    const label = t?.chat?.contactCardLabel || "Danh thiếp liên hệ"
+    return contactName ? `${label}: ${contactName}` : label
+  }
+
+  if (msgType === "poll" || msgType === "9") {
+    let question = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        question = parsed?.question || ""
+      } catch {
+        question = ""
+      }
+    }
+    const label = t?.chat?.poll?.badge || "Bình chọn"
+    return question ? `${label}: ${question}` : label
+  }
+
+  if (
+    msgType === "reminderdue" ||
+    msgType === "reminder_due" ||
+    msgType === "11"
+  ) {
+    let title = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+    }
+    const label = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+    return title ? `${label}: ${title}` : label
+  }
+
+  if (msgType === "reminder" || msgType === "10") {
+    let title = ""
+    if (typeof rawText === "string" && rawText.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(rawText)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+    }
+    const label = t?.chat?.reminder?.badge || "Nhắc hẹn"
+    return title ? `${label}: ${title}` : label
+  }
+
   if (rawText && typeof rawText === "string" && rawText.trim().length > 0) {
     return rawText.trim()
   }
 
-  const msgType = String(msg.messageType || "").toLowerCase()
   const mediaUrl = msg.mediaUrl || msg.fileUrl || msg.attachmentUrl || ""
 
   const isAudio =

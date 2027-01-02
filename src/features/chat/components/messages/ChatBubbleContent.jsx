@@ -1,4 +1,6 @@
-import { Forward } from "lucide-react"
+import { Forward, UserRound } from "lucide-react"
+import { useNavigate } from "react-router-dom"
+import Avatar from "@/shared/components/ui/Avatar"
 import RepliedMessage from "@/shared/components/ui/RepliedMessage"
 import MediaAttachment from "./MediaAttachment"
 import { FormattedText, findUrlsInText } from "@/shared/utils/linkUtils"
@@ -6,6 +8,10 @@ import YouTubeEmbed from "./YouTubeEmbed"
 import LinkPreviewCard from "./LinkPreviewCard"
 import { useLanguage } from "@/shared/context/LanguageContext"
 import { getMessagePreview } from "../../utils/messagePreviewUtils"
+import { getProfilePath } from "@/shared/utils/navigation"
+import { getParticipantTheme } from "@/features/video-call/utils/participantTheme"
+import PollMessageCard from "./PollMessageCard"
+import ReminderMessageCard from "./ReminderMessageCard"
 
 const isEmojiOnly = (text) => {
   if (!text || typeof text !== "string") return false
@@ -51,6 +57,7 @@ const ChatBubbleContent = ({
   onJumpToMessage,
 }) => {
   const { t } = useLanguage()
+  const navigate = useNavigate()
 
   const isRecalled =
     message?.isRecalled ||
@@ -99,6 +106,66 @@ const ChatBubbleContent = ({
   const hasHeader = hasReply || hasForward
 
   const msgTypeLower = String(message?.messageType || "").toLowerCase()
+  let parsedContact = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "contact" ||
+      msgTypeLower === "8" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"contact"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && (candidate.accountId || candidate.username)) {
+        parsedContact = candidate
+      }
+    } catch {
+      parsedContact = null
+    }
+  }
+  const isContactCard = Boolean(parsedContact)
+
+  let parsedPoll = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "poll" ||
+      msgTypeLower === "9" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"poll"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && candidate.question && Array.isArray(candidate.options)) {
+        parsedPoll = candidate
+      }
+    } catch {
+      parsedPoll = null
+    }
+  }
+
+  let parsedReminder = null
+  if (
+    !isRecalled &&
+    (msgTypeLower === "reminder" ||
+      msgTypeLower === "10" ||
+      (typeof textContent === "string" &&
+        textContent.trim().startsWith("{") &&
+        textContent.includes('"type":"reminder"')))
+  ) {
+    try {
+      const candidate = JSON.parse(textContent)
+      if (candidate && candidate.title && candidate.remindAtUtc) {
+        parsedReminder = candidate
+      }
+    } catch {
+      parsedReminder = null
+    }
+  }
+
+  const isPollCard = Boolean(parsedPoll)
+  const isReminderCard = Boolean(parsedReminder)
   const isAudio =
     Boolean(mediaUrl) &&
     (["audio", "voice", "4"].includes(msgTypeLower) ||
@@ -120,7 +187,9 @@ const ChatBubbleContent = ({
             ? "bg-neutral-100/90 dark:bg-[#272727] text-neutral-500 dark:text-[#AAAAAA]"
             : "bg-primaryBg dark:bg-[#272727] text-neutral-500 dark:text-[#AAAAAA]"
         }`
-      : isBubbleCard
+      : isPollCard || isReminderCard
+        ? "rounded-2xl border border-gray-200 dark:border-[#3F3F3F] bg-white dark:bg-[#242424] text-gray-900 dark:text-white px-4 py-3.5 shadow-xs block w-full"
+        : isBubbleCard
         ? `text-base ${
             isOwn
               ? "rounded-2xl bg-[#990011] dark:bg-cath-red-700 text-white"
@@ -223,6 +292,73 @@ const ChatBubbleContent = ({
             </button>
           </div>
         </div>
+      ) : isContactCard ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`flex flex-col gap-2.5 min-w-[220px] max-w-[280px] text-left py-1 ${
+            isOwn ? "text-white" : "text-gray-900 dark:text-white"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <Avatar
+              size={44}
+              name={parsedContact.nickname || parsedContact.username || "User"}
+              src={parsedContact.avatarImageUrl}
+              accountId={parsedContact.accountId}
+              className={
+                getParticipantTheme(
+                  parsedContact.accountId || parsedContact.username || "",
+                ).avatarClass
+              }
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-sm truncate">
+                {parsedContact.nickname || parsedContact.username}
+              </p>
+              <p
+                className={`text-xs flex items-center gap-1 ${
+                  isOwn
+                    ? "text-white/80"
+                    : "text-secondary dark:text-[#AAAAAA]"
+                }`}
+              >
+                <UserRound size={12} className="shrink-0" />
+                <span className="truncate">
+                  {t?.chat?.contactCardLabel || "Danh thiếp liên hệ"}
+                </span>
+              </p>
+            </div>
+          </div>
+          {parsedContact.accountId && (
+            <button
+              type="button"
+              onClick={() => navigate(getProfilePath(parsedContact.accountId))}
+              className={`w-full rounded-lg py-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                isOwn
+                  ? "bg-white/15 hover:bg-white/25 text-white"
+                  : "bg-[#990011]/10 hover:bg-[#990011]/15 dark:bg-white/10 dark:hover:bg-white/20 text-[#990011] dark:text-white"
+              }`}
+            >
+              {t?.chat?.userPanel?.viewProfile || "Xem trang cá nhân"}
+            </button>
+          )}
+        </div>
+      ) : isPollCard ? (
+        <PollMessageCard
+          poll={parsedPoll}
+          conversationId={message?.conversationId}
+          messageId={message?.id || message?.messageId}
+          currentUserId={message?.currentUserId}
+          isOwn={isOwn}
+        />
+      ) : isReminderCard ? (
+        <ReminderMessageCard
+          reminder={parsedReminder}
+          conversationId={message?.conversationId}
+          messageId={message?.id || message?.messageId}
+          currentUserId={message?.currentUserId}
+          isOwn={isOwn}
+        />
       ) : hasMedia ? (
         <div
           className={`flex flex-col w-full max-w-[360px] ${isOwn ? "items-end" : "items-start"}`}

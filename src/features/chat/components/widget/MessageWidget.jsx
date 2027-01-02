@@ -31,7 +31,7 @@ import {
   selectTotalUnread,
   clearUnread,
 } from "@/store/slices/notificationSlice"
-import { MessageCircle, ExternalLink } from "lucide-react"
+import { MessageCircle } from "lucide-react"
 import { Link } from "react-router-dom"
 import MessageModal from "./MessageModal"
 import ConversationListHeader from "./ConversationListHeader"
@@ -40,6 +40,11 @@ import ConversationList from "./ConversationList"
 import ConversationDetail from "./ConversationDetail"
 import FileSizeLimitModal from "../modals/FileSizeLimitModal"
 import { useLanguage } from "@/shared/context/LanguageContext"
+import {
+  getConversationDraft,
+  setConversationDraft,
+  clearConversationDraft,
+} from "../../utils/chatDraftStorage"
 
 const MessageWidget = () => {
   const dispatch = useDispatch()
@@ -53,7 +58,17 @@ const MessageWidget = () => {
     (state) => state.messageWidget,
   )
   const [input, setInput] = useState("")
+  const [draftSyncConvId, setDraftSyncConvId] = useState(null)
+  const [widgetUnreadAtOpen, setWidgetUnreadAtOpen] = useState(0)
   const [slideDirection, setSlideDirection] = useState(1)
+  const [widgetSearch, setWidgetSearch] = useState("")
+  const [widgetFilter, setWidgetFilter] = useState("all")
+
+  // Restore saved draft whenever active widget conversation changes
+  if (activeConversationId !== draftSyncConvId) {
+    setDraftSyncConvId(activeConversationId)
+    setInput(getConversationDraft(activeConversationId))
+  }
 
   // ── Chat Message Actions Hook ──────────────────────────
   const {
@@ -67,11 +82,10 @@ const MessageWidget = () => {
     handleSendVoice,
     handleRetryUpload,
     handleCancelUpload,
-    handleDeleteForMe,
+    handleDeleteForMe: deleteForMeAction,
     handleRecall,
     handleEditMessage: editMessageAction,
     handleToggleReaction: toggleReactionAction,
-    isSending,
   } = useChatMessageActions(activeConversationId)
 
   const totalUnreadCountRedux = useSelector(selectTotalUnread)
@@ -108,14 +122,18 @@ const MessageWidget = () => {
     data: conversations = [],
     isLoading,
     isError,
+    isSuccess,
   } = useGetConversationsQuery(undefined, { skip: !isAuthenticated })
 
+  // Exclude muted conversations from header red unread badge
   const totalUnreadCountServer = conversations.reduce(
-    (sum, c) => sum + (c.unreadCount || 0),
+    (sum, c) => sum + (c.isMuted ? 0 : c.unreadCount || 0),
     0,
   )
-  // Use server total since it survives reload. Fallback to redux if empty (optional safety)
-  const totalUnreadCount = totalUnreadCountServer || totalUnreadCountRedux
+  // Always trust server total once loaded (avoid JS falsy `0 || staleRedux` bug)
+  const totalUnreadCount = isSuccess
+    ? totalUnreadCountServer
+    : totalUnreadCountRedux
 
   // Find active conversation object
   const selected = conversations.find(
@@ -129,9 +147,13 @@ const MessageWidget = () => {
       type: selected.isGroup ? "group" : "direct",
       name: selected.isGroup
         ? selected.groupName
-        : selected.friend?.username || "Chat",
+        : selected.friend?.fullName || selected.friend?.username || "Chat",
       participants: selected.participants || [],
       unreadCount: selected.unreadCount || 0,
+      isMuted: Boolean(selected.isMuted),
+      isBlockedByMe: Boolean(selected.isBlockedByMe),
+      isBlockedByPeer: Boolean(selected.isBlockedByPeer),
+      createdById: selected.createdById,
       friend: selected.friend,
       isGroup: selected.isGroup,
       groupName: selected.groupName,
@@ -158,7 +180,22 @@ const MessageWidget = () => {
     handleLoadMoreMessages,
     optimisticEditMessage,
     optimisticToggleReaction,
+    addOptimisticMessage,
+    resolveOptimisticMessage,
+    failOptimisticMessage,
+    retryOptimisticMessageMarkSending,
+    removeOptimisticMessage,
+    removeMessageLocal,
   } = useChatMessages(activeConvIdToFetch)
+
+  const handleDeleteForMe = useCallback(
+    async (message) => {
+      const msgId = message?.id || message?.messageId
+      await deleteForMeAction(message)
+      if (msgId) removeMessageLocal(msgId)
+    },
+    [deleteForMeAction, removeMessageLocal],
+  )
 
   // Preserve last non-empty messages so exiting detail screen never flashes empty state
   const [cachedMessages, setCachedMessages] = useState(activeMessages)
@@ -209,6 +246,7 @@ const MessageWidget = () => {
   // Handle conversation selection
   const handleSelectConversation = (conv) => {
     setSlideDirection(1)
+    setWidgetUnreadAtOpen(conv.unreadCount > 0 ? conv.unreadCount : 0)
     dispatch(setActiveConversation(conv.conversationId))
     handleCancelReply()
     clearUnreadLogic(conv.conversationId)
@@ -264,12 +302,111 @@ const MessageWidget = () => {
     [optimisticToggleReaction, toggleReactionAction],
   )
 
-  // Handle send message
-  const handleSendMessage = async (text, file, extraOptions) => {
+  // Handle send message (Optimistic UI for text messages, batch support for files)
+  const handleSendMessage = async (text, file, extraOptions = {}) => {
     if (stopTyping) stopTyping()
-    await sendAction(text, file, extraOptions)
+    setWidgetUnreadAtOpen(0)
+    const hasFiles = Array.isArray(file) ? file.length > 0 : Boolean(file)
+    if (hasFiles) {
+      await sendAction(text, file, extraOptions)
+      setInput("")
+      clearConversationDraft(activeConversationId)
+      return
+    }
+
+    const trimmed = (text || "").trim()
+    if (!trimmed || !activeConversationId) return
+
+    const clientMessageId =
+      extraOptions.clientMessageId ||
+      (typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+
+    const currentReply = replyingTo
+    const parentMessageId =
+      currentReply?.id || currentReply?.messageId || null
+
     setInput("")
+    clearConversationDraft(activeConversationId)
+    handleCancelReply()
+
+    addOptimisticMessage({
+      conversationId: activeConversationId,
+      content: trimmed,
+      messageType: extraOptions.messageType || "Text",
+      clientMessageId,
+      sender: currentUser,
+      parentMessageId,
+      replyToMessage: currentReply,
+      mentionedAccountIds: extraOptions.mentionedAccountIds || [],
+      retryPayload: {
+        text: trimmed,
+        extraOptions: {
+          ...extraOptions,
+          clientMessageId,
+          parentMessageId,
+        },
+      },
+    })
+
+    sendAction(trimmed, null, {
+      ...extraOptions,
+      clientMessageId,
+      parentMessageId,
+      clearReply: false,
+      silentErrorToast: true,
+    })
+      .then((serverMsg) => {
+        resolveOptimisticMessage(clientMessageId, serverMsg)
+      })
+      .catch((err) => {
+        failOptimisticMessage(
+          clientMessageId,
+          err?.data?.message || err?.message || "Failed to send",
+        )
+      })
   }
+
+  const handleRetryFailedMessage = useCallback(
+    (failedMsg) => {
+      const clientMessageId = failedMsg?.clientMessageId
+      const payload = failedMsg?._retryPayload
+      if (!clientMessageId || !payload?.text) return
+
+      retryOptimisticMessageMarkSending(clientMessageId)
+      sendAction(payload.text, null, {
+        ...(payload.extraOptions || {}),
+        clientMessageId,
+        clearReply: false,
+        silentErrorToast: true,
+      })
+        .then((serverMsg) => {
+          resolveOptimisticMessage(clientMessageId, serverMsg)
+        })
+        .catch((err) => {
+          failOptimisticMessage(
+            clientMessageId,
+            err?.data?.message || err?.message || "Failed to send",
+          )
+        })
+    },
+    [
+      retryOptimisticMessageMarkSending,
+      sendAction,
+      resolveOptimisticMessage,
+      failOptimisticMessage,
+    ],
+  )
+
+  const handleDiscardFailedMessage = useCallback(
+    (failedMsg) => {
+      if (failedMsg?.clientMessageId) {
+        removeOptimisticMessage(failedMsg.clientMessageId)
+      }
+    },
+    [removeOptimisticMessage],
+  )
 
   // Handle Enter key press
   const handleKeyPress = (e) => {
@@ -279,15 +416,41 @@ const MessageWidget = () => {
     }
   }
 
-  // Filter out empty 1:1 conversations (unless active) and sort by latest timestamp matching ChatSidebar
+  // Filter out empty 1:1 conversations (unless active), apply tabs & search, and sort by latest timestamp matching ChatSidebar
   const filteredConversations = useMemo(() => {
-    let result = [...conversations]
+    const isGroupConv = (c) =>
+      c?.isGroup === true ||
+      c?.isGroup === "true" ||
+      c?.conversationType === "Group" ||
+      c?.type === "group"
+
+    let result = conversations.map((c) =>
+      isGroupConv(c) && c.isGroup !== true ? { ...c, isGroup: true } : c,
+    )
 
     result = result.filter((c) => {
       if (c.conversationId === activeConversationId) return true
-      if (c.isGroup) return true
+      if (isGroupConv(c)) return true
       return Boolean(c.lastMessage || c.lastMessageType || c.lastMessageTime)
     })
+
+    if (widgetFilter === "unread") {
+      result = result.filter((c) => (c.unreadCount || 0) > 0)
+    }
+    if (widgetFilter === "groups") {
+      result = result.filter((c) => isGroupConv(c))
+    }
+
+    if (widgetSearch.trim()) {
+      const q = widgetSearch.toLowerCase().trim()
+      result = result.filter((c) => {
+        if (isGroupConv(c)) {
+          return (c.groupName || c.name || "").toLowerCase().includes(q)
+        }
+        const hay = `${c.friend?.fullName || ""} ${c.friend?.username || ""}`.trim()
+        return (hay || "chat user").toLowerCase().includes(q)
+      })
+    }
 
     result.sort((a, b) => {
       const aTime = a.lastMessageTime || a.createDate || ""
@@ -296,7 +459,7 @@ const MessageWidget = () => {
     })
 
     return result
-  }, [conversations, activeConversationId])
+  }, [conversations, activeConversationId, widgetFilter, widgetSearch])
 
   return (
     <div className="relative flex items-center" ref={widgetRef}>
@@ -317,6 +480,10 @@ const MessageWidget = () => {
               <ConversationListHeader
                 onClose={() => dispatch(closeWidget())}
                 isLoading={isLoading}
+                searchQuery={widgetSearch}
+                onSearchChange={setWidgetSearch}
+                filter={widgetFilter}
+                onFilterChange={setWidgetFilter}
               />
               <ConversationList
                 conversations={filteredConversations}
@@ -326,7 +493,7 @@ const MessageWidget = () => {
                 isError={isError}
                 onSelectConversation={handleSelectConversation}
               />
-              {/* Link to full chat page */}
+              {/* Link to full chat page (Figma: clean centered "Xem tất cả") */}
               <Link
                 to={
                   activeConversationId
@@ -334,10 +501,9 @@ const MessageWidget = () => {
                     : "/chat"
                 }
                 onClick={() => dispatch(closeWidget())}
-                className="h-12 flex items-center justify-center gap-2 border-t border-border dark:border-[#3F3F3F] px-4 text-sm font-medium text-cath-red-700 dark:text-red-400 hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] transition-colors shrink-0"
+                className="h-11 flex items-center justify-center border-t border-border/70 dark:border-[#3F3F3F]/70 px-4 text-sm font-medium text-[#2563EB] dark:text-blue-400 hover:bg-[#F2F2F2] dark:hover:bg-[#272727] active:bg-[#E6E6E6] dark:active:bg-[#3D3D3D] transition-colors shrink-0"
               >
-                <ExternalLink size={20} />
-                {t.messages.seeAllChat}
+                {t?.chat?.seeAll || t?.common?.seeAll || "Xem tất cả"}
               </Link>
             </div>
           ) : (
@@ -360,16 +526,19 @@ const MessageWidget = () => {
                   const val =
                     typeof e === "string" ? e : (e?.target?.value ?? "")
                   setInput(val)
+                  if (activeConversationId) {
+                    setConversationDraft(activeConversationId, val)
+                  }
                   if (val.trim().length > 0) {
                     if (startTyping) startTyping()
                   } else {
                     if (stopTyping) stopTyping()
                   }
                 }}
+                unreadCountAtOpen={widgetUnreadAtOpen}
                 onSendMessage={handleSendMessage}
                 onSendVoice={handleSendVoice}
                 onKeyPress={handleKeyPress}
-                isSending={isSending}
                 typingUsers={typingUsers}
                 onStartTyping={startTyping}
                 onStopTyping={stopTyping}
@@ -383,6 +552,8 @@ const MessageWidget = () => {
                 pendingUpload={pendingUpload}
                 onRetryUpload={handleRetryUpload}
                 onCancelUpload={handleCancelUpload}
+                onRetryFailedMessage={handleRetryFailedMessage}
+                onDiscardFailedMessage={handleDiscardFailedMessage}
               />
             </div>
           )}

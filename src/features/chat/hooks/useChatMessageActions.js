@@ -58,97 +58,133 @@ export const useChatMessageActions = (conversationId) => {
   }, [])
 
   const handleSend = useCallback(
-    async (text, file, extraOptions = {}) => {
-      if ((!text && !file) || !conversationId) return
+    async (text, fileOrFiles, extraOptions = {}) => {
+      const filesList = Array.isArray(fileOrFiles)
+        ? fileOrFiles.filter(Boolean)
+        : fileOrFiles
+          ? [fileOrFiles]
+          : []
 
-      const parentId = replyingTo?.id || replyingTo?.messageId || null
+      if ((!text && filesList.length === 0) || !conversationId) return
 
-      if (file) {
+      const parentId =
+        extraOptions.parentMessageId !== undefined
+          ? extraOptions.parentMessageId
+          : replyingTo?.id || replyingTo?.messageId || null
+
+      if (filesList.length > 0) {
         const MAX_FILE_SIZE = 25 * 1024 * 1024 // 25MB
-        if (file instanceof File || typeof file.name === "string") {
-          const validation = validateUploadFile(file, {
-            maxBytes: MAX_FILE_SIZE,
-          })
-          if (!validation.valid) {
-            if (validation.reason === "size") {
-              setIsFileSizeModalOpen(true)
-            } else {
-              toast.error("Định dạng tệp không được hỗ trợ vì lý do bảo mật.")
+        for (const f of filesList) {
+          if (f instanceof File || typeof f.name === "string") {
+            const validation = validateUploadFile(f, {
+              maxBytes: MAX_FILE_SIZE,
+            })
+            if (!validation.valid) {
+              if (validation.reason === "size") {
+                setIsFileSizeModalOpen(true)
+              } else {
+                toast.error(
+                  "Định dạng tệp không được hỗ trợ vì lý do bảo mật.",
+                )
+              }
+              throw new Error("Invalid file")
             }
-            throw new Error("Invalid file")
+          } else if (f.size > MAX_FILE_SIZE) {
+            setIsFileSizeModalOpen(true)
+            throw new Error("File size exceeds limit")
           }
-        } else if (file.size > MAX_FILE_SIZE) {
-          setIsFileSizeModalOpen(true)
-          throw new Error("File size exceeds limit")
         }
-
-        setPendingUpload({
-          conversationId,
-          file,
-          fileName: file.name,
-          fileSize: file.size,
-          text: text || "",
-          status: "uploading",
-          errorMsg: null,
-        })
       }
 
       try {
-        if (file) {
-          const formData = new FormData()
-          formData.append("MessageContent", text || "")
-          formData.append("File", file)
-          formData.append("file", file)
-          if (extraOptions.audioDuration != null) {
-            formData.append("audioDuration", Math.round(extraOptions.audioDuration))
+        if (filesList.length > 0) {
+          let lastResponse = null
+          for (let i = 0; i < filesList.length; i++) {
+            const currentFile = filesList[i]
+            const isFirst = i === 0
+            setPendingUpload({
+              conversationId,
+              file: currentFile,
+              files: filesList.slice(i),
+              fileName: currentFile.name,
+              fileSize: currentFile.size,
+              text: isFirst ? text || "" : "",
+              currentIndex: i + 1,
+              totalCount: filesList.length,
+              status: "uploading",
+              errorMsg: null,
+            })
+
+            const formData = new FormData()
+            formData.append("MessageContent", isFirst ? text || "" : "")
+            formData.append("File", currentFile)
+            formData.append("file", currentFile)
+            if (isFirst && extraOptions.audioDuration != null) {
+              formData.append(
+                "audioDuration",
+                Math.round(extraOptions.audioDuration),
+              )
+            }
+            if (extraOptions.messageType) {
+              formData.append("messageType", extraOptions.messageType)
+            }
+            const clientMsgId =
+              (isFirst && extraOptions.clientMessageId) ||
+              (typeof crypto !== "undefined" && crypto.randomUUID
+                ? crypto.randomUUID()
+                : `msg-${Date.now()}-${i}`)
+            formData.append("clientMessageId", clientMsgId)
+
+            if (isFirst && parentId) {
+              formData.append("ParentMessageId", parentId)
+              formData.append("parentMessageId", parentId)
+            }
+
+            if (
+              isFirst &&
+              Array.isArray(extraOptions.mentionedAccountIds) &&
+              extraOptions.mentionedAccountIds.length > 0
+            ) {
+              extraOptions.mentionedAccountIds.forEach((id) => {
+                formData.append("mentionedAccountIds", id)
+              })
+            }
+
+            lastResponse = await sendMediaMessageMutation({
+              conversationId,
+              formData,
+            }).unwrap()
           }
-          if (extraOptions.messageType) {
-            formData.append("messageType", extraOptions.messageType)
-          }
+          setPendingUpload(null)
+          setReplyingTo(null)
+          return lastResponse
+        } else {
           const clientMsgId =
             extraOptions.clientMessageId ||
             (typeof crypto !== "undefined" && crypto.randomUUID
               ? crypto.randomUUID()
-              : `msg-${Date.now()}`)
-          formData.append("clientMessageId", clientMsgId)
+              : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
 
-          if (parentId) {
-            formData.append("ParentMessageId", parentId)
-            formData.append("parentMessageId", parentId)
-          }
-
-          if (
-            Array.isArray(extraOptions.mentionedAccountIds) &&
-            extraOptions.mentionedAccountIds.length > 0
-          ) {
-            extraOptions.mentionedAccountIds.forEach((id) => {
-              formData.append("mentionedAccountIds", id)
-            })
-          }
-
-          await sendMediaMessageMutation({
-            conversationId,
-            formData,
-          }).unwrap()
-          setPendingUpload(null)
-        } else {
           const messageData = {
             messageContent: text,
             messageType: extraOptions.messageType || "Text",
             parentMessageId: parentId,
+            clientMessageId: clientMsgId,
             ...(Array.isArray(extraOptions.mentionedAccountIds) &&
             extraOptions.mentionedAccountIds.length > 0
               ? { mentionedAccountIds: extraOptions.mentionedAccountIds }
               : {}),
           }
 
-          await sendMessageMutation({
+          const response = await sendMessageMutation({
             conversationId,
             messageData,
           }).unwrap()
+          if (extraOptions.clearReply !== false) {
+            setReplyingTo(null)
+          }
+          return response
         }
-
-        setReplyingTo(null)
       } catch (err) {
         console.error("Failed to send message:", err)
 
@@ -168,13 +204,13 @@ export const useChatMessageActions = (conversationId) => {
         if (isFileSizeExceeded) {
           setIsFileSizeModalOpen(true)
           setPendingUpload(null)
-        } else if (file) {
+        } else if (filesList.length > 0) {
           const errorMsg =
             err?.data?.message || err?.message || "Tải lên thất bại."
           setPendingUpload((prev) =>
             prev ? { ...prev, status: "error", errorMsg } : null,
           )
-        } else {
+        } else if (!extraOptions.silentErrorToast) {
           toast.error(
             err?.data?.message || err?.message || "Gửi tin nhắn thất bại.",
           )
@@ -186,10 +222,11 @@ export const useChatMessageActions = (conversationId) => {
   )
 
   const handleRetryUpload = useCallback(async () => {
-    if (!pendingUpload || !pendingUpload.file) return
-    const { text, file } = pendingUpload
+    if (!pendingUpload || (!pendingUpload.file && !pendingUpload.files?.length))
+      return
+    const { text, file, files } = pendingUpload
     try {
-      await handleSend(text, file)
+      await handleSend(text, files?.length ? files : file)
     } catch {
       // Error handled inside handleSend
     }

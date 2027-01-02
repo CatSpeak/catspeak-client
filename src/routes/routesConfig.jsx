@@ -2657,6 +2657,7 @@ const routesConfig = [
       },
       {
         path: "/chat",
+        handle: { noBottomPadding: true },
         element: (
           <AuthGuard>
             <MainLayout showFooter={false} />

@@ -1,6 +1,6 @@
 import { useSelector } from "react-redux"
 import { useNavigate } from "react-router-dom"
-import { ArrowLeft, PanelRight, Search, Phone, Video } from "lucide-react"
+import { ArrowLeft, PanelRight, Search, Phone, Video, UserPlus } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import GroupAvatar from "./GroupAvatar"
 import { IconButton } from "@/shared/components/ui/buttons"
@@ -18,6 +18,7 @@ const ChatHeader = ({
   backLabel,
   onToggleInfo,
   onToggleSearch,
+  onAddMembers,
   onStartCall,
   isSearchOpen = false,
   friendOnlineStatus,
@@ -159,6 +160,19 @@ const ChatHeader = ({
             title={t?.chat?.call?.videoCall || "Video call"}
           >
             <Video />
+          </IconButton>
+        )}
+
+        {/* Quick Add Members button for Group Chat (Figma) */}
+        {isGroup && onAddMembers && (
+          <IconButton
+            onClick={onAddMembers}
+            size="sm"
+            variant="ghost"
+            aria-label={t?.chat?.userPanel?.addMembers || "Thêm thành viên"}
+            title={t?.chat?.userPanel?.addMembers || "Thêm thành viên"}
+          >
+            <UserPlus />
           </IconButton>
         )}
 

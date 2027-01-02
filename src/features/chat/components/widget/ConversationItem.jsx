@@ -1,5 +1,6 @@
 import React from "react"
 import { useSelector } from "react-redux"
+import { BellOff } from "lucide-react"
 import Avatar from "@/shared/components/ui/Avatar"
 import ListItem from "@/shared/components/ui/ListItem"
 import GroupAvatar from "../GroupAvatar"
@@ -8,6 +9,7 @@ import { useLanguage } from "@/shared/context/LanguageContext"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { selectUnreadForConversation } from "@/store/slices/notificationSlice"
 import { useAuth } from "@/features/auth"
+import { useConversationDraft } from "../../utils/chatDraftStorage"
 
 const ConversationItem = ({
   conversation,
@@ -27,7 +29,8 @@ const ConversationItem = ({
   const isGroup = conversation?.isGroup
   const name = isGroup
     ? conversation.groupName || conversation.name
-    : conversation?.friend?.username ||
+    : conversation?.friend?.fullName ||
+      conversation?.friend?.username ||
       t?.chat?.unknownUser ||
       t?.messages?.unknownUser ||
       "Unknown User"
@@ -39,6 +42,10 @@ const ConversationItem = ({
     selectUnreadForConversation(conversation?.conversationId),
   )
   const unreadCount = conversation?.unreadCount ?? unreadCountRedux
+  const draftText = useConversationDraft(
+    conversation?.conversationId ?? conversation?.id,
+  )
+  const showDraftPreview = Boolean(draftText?.trim()) && !isSelected
 
   // Build last message preview string matching backend MessageType spec
   let preview = ""
@@ -69,7 +76,7 @@ const ConversationItem = ({
         (p) => Number(p.accountId || p.id) === senderId,
       )
       if (sender) {
-        senderName = sender.username || sender.name || ""
+        senderName = sender.fullName || sender.username || sender.name || ""
       }
     }
 
@@ -80,8 +87,47 @@ const ConversationItem = ({
         ? `${senderName}: `
         : ""
 
-    if (isSystemMessage) {
-      preview = rawMsg
+    const isContactMessage =
+      typeStr === "contact" ||
+      typeVal === 8 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"contact"'))
+
+    const isPollMessage =
+      typeStr === "poll" ||
+      typeVal === 9 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"poll"'))
+
+    const isReminderDueMessage =
+      typeStr === "reminderdue" ||
+      typeStr === "reminder_due" ||
+      typeVal === 11 ||
+      (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminderdue"'))
+
+    const isReminderMessage =
+      !isReminderDueMessage &&
+      (typeStr === "reminder" ||
+        typeVal === 10 ||
+        (rawMsg.trim().startsWith("{") && rawMsg.includes('"type":"reminder"')))
+
+    if (isReminderDueMessage) {
+      let title = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+      const localized = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+      preview = title ? `${localized}: ${title}` : localized
+    } else if (isSystemMessage) {
+      const duePrefix = "Đã đến giờ nhắc hẹn:"
+      if (rawMsg.startsWith(duePrefix)) {
+        const body = rawMsg.slice(duePrefix.length).trim()
+        const localized = t?.chat?.reminder?.dueAlertPrefix || "Đã đến giờ nhắc hẹn"
+        preview = body ? `${localized}: ${body}` : localized
+      } else {
+        preview = rawMsg
+      }
     } else if (
       typeStr === "recalled" ||
       typeVal === 5 ||
@@ -95,6 +141,34 @@ const ConversationItem = ({
             ? t.chat.userRecalledMessage.replace("{{name}}", senderName)
             : `${senderName} đã thu hồi một tin nhắn`
           : t?.chat?.recalledMessage || "Tin nhắn đã bị thu hồi"
+    } else if (isContactMessage) {
+      preview = isOwn
+        ? t?.chat?.youSentContact || "Bạn đã chia sẻ một liên hệ"
+        : senderName
+          ? t?.chat?.userSentContact
+            ? t.chat.userSentContact.replace("{{name}}", senderName)
+            : `${senderName} đã chia sẻ một liên hệ`
+          : t?.chat?.sentContact || "Đã chia sẻ một liên hệ"
+    } else if (isPollMessage) {
+      let question = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        question = parsed?.question || ""
+      } catch {
+        question = ""
+      }
+      const label = t?.chat?.poll?.badge || "Bình chọn"
+      preview = textPrefix + (question ? `${label}: ${question}` : label)
+    } else if (isReminderMessage) {
+      let title = ""
+      try {
+        const parsed = JSON.parse(rawMsg)
+        title = parsed?.title || ""
+      } catch {
+        title = ""
+      }
+      const label = t?.chat?.reminder?.badge || "Nhắc hẹn"
+      preview = textPrefix + (title ? `${label}: ${title}` : label)
     } else if (hasText) {
       // If there is text attached with media/file or plain text, prioritize the text
       preview = textPrefix + rawMsg
@@ -165,16 +239,25 @@ const ConversationItem = ({
   )
 
   const rightContent = (
-    <div className="flex flex-col items-end gap-1 justify-center shrink-0">
-      <span className="text-xs text-secondary dark:text-[#AAAAAA]">
+    <div className="flex flex-col items-end gap-1.5 justify-center shrink-0">
+      <span
+        className={`text-xs ${
+          unreadCount > 0
+            ? "font-medium text-gray-800 dark:text-gray-200"
+            : "text-secondary dark:text-[#AAAAAA]"
+        }`}
+      >
         {formatRelative(timestamp)}
       </span>
       {unreadCount > 0 ? (
-        <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-cath-red-700 px-1.5 text-xs font-bold text-white shadow-xs">
+        <span
+          className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#990011] dark:bg-cath-red-700 px-1 text-[10px] font-bold text-white shadow-xs"
+          title={`${unreadCount}`}
+        >
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : (
-        <div className="h-5" />
+        <div className="h-4" />
       )}
     </div>
   )
@@ -186,27 +269,57 @@ const ConversationItem = ({
       lines={2}
       leftContent={leftContent}
       rightContent={rightContent}
+      className={
+        isSelected
+          ? "px-2 [&>div]:rounded-xl"
+          : "px-2 [&>div]:rounded-xl"
+      }
+      contentClassName={
+        isSelected
+          ? "!bg-[#990011]/10 dark:!bg-[#990011]/25 hover:!bg-[#990011]/15 dark:hover:!bg-[#990011]/30"
+          : ""
+      }
     >
-      <span
-        className={`truncate ${
-          unreadCount > 0
-            ? "font-semibold text-gray-900 dark:text-white"
-            : "font-medium text-gray-900 dark:text-gray-100"
-        }`}
-      >
-        {name}
+      <span className="flex items-center gap-1.5 min-w-0">
+        <span
+          className={`truncate ${
+            unreadCount > 0
+              ? "font-semibold text-gray-900 dark:text-white"
+              : "font-medium text-gray-900 dark:text-gray-100"
+          }`}
+        >
+          {name}
+        </span>
+        {conversation?.isMuted && (
+          <BellOff
+            size={13}
+            className="shrink-0 text-neutral-400 dark:text-neutral-500"
+            aria-label={t?.chat?.userPanel?.muteNotifications || "Muted"}
+          />
+        )}
       </span>
       <span
         className={`text-sm truncate ${
-          unreadCount > 0
-            ? "font-medium text-gray-900 dark:text-gray-200"
-            : "text-secondary dark:text-[#AAAAAA]"
+          showDraftPreview
+            ? "text-secondary dark:text-[#AAAAAA]"
+            : unreadCount > 0
+              ? "font-semibold text-[#990011] dark:text-red-400"
+              : "text-secondary dark:text-[#AAAAAA]"
         }`}
       >
-        {preview ||
+        {showDraftPreview ? (
+          <>
+            <span className="font-semibold text-[#990011] dark:text-red-400">
+              {t?.chat?.draftLabel || "Bản nháp"}:{" "}
+            </span>
+            {draftText.trim()}
+          </>
+        ) : (
+          preview ||
           t?.chat?.noMessages ||
           t?.messages?.noMessages ||
-          "No messages yet"}
+          "No messages yet"
+        )}
       </span>
     </ListItem>
   )

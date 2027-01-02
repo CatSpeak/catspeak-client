@@ -1,4 +1,5 @@
 import { memo, useState, useRef, useCallback, useMemo } from "react"
+import { AlertCircle, RotateCcw, X as XIcon } from "lucide-react"
 import { useTimezone } from "@/shared/hooks/useTimezone"
 import { useAuth } from "@/features/auth"
 import Avatar from "@/shared/components/ui/Avatar"
@@ -41,6 +42,8 @@ const ChatBubble = ({
   conversationId,
   isWidget = false,
   onJumpToMessage,
+  onRetryFailedMessage,
+  onDiscardFailedMessage,
 }) => {
   const { t } = useLanguage()
   const { formatTime } = useTimezone()
@@ -122,18 +125,33 @@ const ChatBubble = ({
 
   const maxWidthClass = isWidget ? "max-w-[70%]" : "max-w-[75%]"
 
+  const optimisticStatus = message?._optimisticStatus || null
+  const isOptimisticSending = optimisticStatus === "sending"
+  const isOptimisticFailed = optimisticStatus === "failed"
+  const isOptimisticPending = isOptimisticSending || isOptimisticFailed
+
   const isRecalled =
     message?.isRecalled ||
     message?.messageType === "Recalled" ||
     message?.content === "[Message Recalled]" ||
     message?.messageContent === "Tin nhắn đã bị thu hồi"
 
-  // Check 30-minute window for editing text messages
+  // Check 30-minute window for editing text messages (disallow structured cards)
+  const msgTypeLower = String(message?.messageType || "").toLowerCase()
+  const rawMsgText = String(message?.content || message?.messageContent || "").trim()
+  const isStructuredCard =
+    ["contact", "8", "poll", "9", "reminder", "10", "reminderdue", "11"].includes(msgTypeLower) ||
+    (rawMsgText.startsWith("{") &&
+      (rawMsgText.includes('"type":"contact"') ||
+        rawMsgText.includes('"type":"poll"') ||
+        rawMsgText.includes('"type":"reminder"') ||
+        rawMsgText.includes('"type":"reminderdue"')))
   const msgTime = message?.timestamp ? new Date(message.timestamp).getTime() : 0
   const isWithinEditWindow = Date.now() - msgTime < 30 * 60 * 1000
   const canEdit =
     isOwn &&
     !isRecalled &&
+    !isStructuredCard &&
     !message?.mediaUrl &&
     isWithinEditWindow &&
     Boolean(onEdit)
@@ -171,7 +189,7 @@ const ChatBubble = ({
   }, [editValue, message, onEdit, t])
 
   const handleContextMenu = (e) => {
-    if (isRecalled || isEditing) return
+    if (isRecalled || isEditing || isOptimisticPending) return
     e.preventDefault()
     if (rowRef.current) {
       setTargetRect(rowRef.current.getBoundingClientRect())
@@ -180,7 +198,7 @@ const ChatBubble = ({
   }
 
   const handleTouchStart = () => {
-    if (isRecalled || isEditing) return
+    if (isRecalled || isEditing || isOptimisticPending) return
     touchTimerRef.current = setTimeout(() => {
       if (rowRef.current) {
         setTargetRect(rowRef.current.getBoundingClientRect())
@@ -231,11 +249,13 @@ const ChatBubble = ({
 
   const bubbleNode = (
     <div
-      className={
+      className={`${
         isCurrentUserMentioned
-          ? "ring-2 ring-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.25)] rounded-2xl transition-all"
+          ? "ring-2 ring-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.25)] rounded-2xl"
           : ""
-      }
+      } ${isOptimisticSending ? "opacity-70" : ""} ${
+        isOptimisticFailed ? "ring-1 ring-red-500/70 rounded-2xl" : ""
+      } transition-all`}
     >
       <ChatBubbleContent
         message={message}
@@ -278,7 +298,79 @@ const ChatBubble = ({
     </div>
   )
 
+  const isPollOrReminderCard =
+    !isRecalled &&
+    (["poll", "9", "reminder", "10"].includes(msgTypeLower) ||
+      (rawMsgText.startsWith("{") &&
+        (rawMsgText.includes('"type":"poll"') ||
+          rawMsgText.includes('"type":"reminder"'))))
+
   const messageId = message?.id || message?.messageId
+
+  if (isPollOrReminderCard) {
+    return (
+      <div
+        id={messageId ? `chat-message-${messageId}` : undefined}
+        className={`${marginTop} flex flex-col items-center group relative w-[calc(100%+2rem)] -mx-4 px-4 py-1.5 scroll-mt-24 transition-all duration-300`}
+        onContextMenu={handleContextMenu}
+      >
+        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
+          <span className="font-semibold text-gray-800 dark:text-neutral-200">
+            {isOwn ? t?.chat?.you || "Bạn" : sender?.name || sender?.username}
+          </span>
+          <span>·</span>
+          <span>{formatTime(message.timestamp || message.createDate)}</span>
+        </div>
+
+        <div ref={rowRef} className="relative w-full sm:w-[80%] max-w-[520px]">
+          {bubbleNode}
+        </div>
+
+        <MessageReactionBadges
+          reactions={message?.reactions}
+          onViewDetails={(emoji) => {
+            setReactionDetailsEmoji(emoji || "all")
+            setIsReactionDetailsOpen(true)
+          }}
+          isOwn={false}
+        />
+
+        <ChatContextMenu
+          isOpen={isContextMenuOpen}
+          onClose={() => setIsContextMenuOpen(false)}
+          message={message}
+          isOwn={isOwn}
+          targetRect={targetRect}
+          rowElement={rowNode}
+          onReply={onReply}
+          onEdit={handleStartEdit}
+          canEdit={false}
+          onForward={() => setIsForwardOpen(true)}
+          onPin={onPin}
+          onUnpin={onUnpin}
+          isPinned={isPinned}
+          canPin={canPin}
+          onReact={onToggleReaction}
+          onDeleteForMe={onDeleteForMe}
+          onRecall={onRecall}
+        />
+
+        <ReactionDetailsModal
+          open={isReactionDetailsOpen}
+          onClose={() => setIsReactionDetailsOpen(false)}
+          message={message}
+          conversationId={conversationId || message?.conversationId}
+          initialEmoji={reactionDetailsEmoji}
+        />
+
+        <ForwardMessageModal
+          open={isForwardOpen}
+          onClose={() => setIsForwardOpen(false)}
+          message={message}
+        />
+      </div>
+    )
+  }
 
   return (
     <div
@@ -338,11 +430,11 @@ const ChatBubble = ({
             )}
 
             {/* Action Popover Icons */}
-            {!isRecalled && !isEditing && (
+            {!isRecalled && !isEditing && !isOptimisticPending && (
               <ChatBubbleActions
                 isOwn={isOwn}
                 onReact={
-                  !isWidget && onToggleReaction
+                  onToggleReaction
                     ? (emoji) => onToggleReaction(message, emoji)
                     : undefined
                 }
@@ -362,8 +454,50 @@ const ChatBubble = ({
             )}
           </div>
 
+          {/* Optimistic Sending / Failed Status Bar */}
+          {isOptimisticSending && (
+            <span className="mt-1 text-[11px] text-[#606060] dark:text-[#AAAAAA] select-none">
+              {t?.chat?.sending || "Đang gửi..."}
+            </span>
+          )}
+
+          {isOptimisticFailed && (
+            <div className="mt-1 flex items-center gap-2 text-xs text-red-600 dark:text-red-400 select-none">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <AlertCircle size={12} className="shrink-0" />
+                {t?.chat?.sendFailed || "Gửi thất bại"}
+              </span>
+              {onRetryFailedMessage && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRetryFailedMessage(message)
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold underline hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
+                >
+                  <RotateCcw size={11} />
+                  {t?.chat?.retry || "Thử lại"}
+                </button>
+              )}
+              {onDiscardFailedMessage && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDiscardFailedMessage(message)
+                  }}
+                  className="inline-flex items-center gap-0.5 text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200 cursor-pointer"
+                >
+                  <XIcon size={11} />
+                  {t?.chat?.discardFailed || "Hủy"}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Reaction Badges */}
-          {!isRecalled && (
+          {!isRecalled && !isOptimisticPending && (
             <MessageReactionBadges
               reactions={message?.reactions}
               onViewDetails={(emoji) => {
@@ -377,7 +511,7 @@ const ChatBubble = ({
       </div>
 
       {/* Context Menu Overlay */}
-      {!isRecalled && !isEditing && (
+      {!isRecalled && !isEditing && !isOptimisticPending && (
         <ChatContextMenu
           isOpen={isContextMenuOpen}
           onClose={() => setIsContextMenuOpen(false)}
@@ -400,11 +534,13 @@ const ChatBubble = ({
       )}
 
       {/* Read Status for latest message */}
-      <ChatBubbleReadStatus
-        isLastMessageInChat={isLastMessageInChat}
-        readers={readers}
-        isOwn={isOwn}
-      />
+      {!isOptimisticPending && (
+        <ChatBubbleReadStatus
+          isLastMessageInChat={isLastMessageInChat}
+          readers={readers}
+          isOwn={isOwn}
+        />
+      )}
 
       {/* ── Reaction Details Modal ─────────────────── */}
       <ReactionDetailsModal
